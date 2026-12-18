@@ -74,6 +74,7 @@
   .card-soft { @apply rounded-2xl border bg-card shadow-[0_1px_2px_rgba(80,40,50,.04),0_8px_24px_-12px_rgba(80,40,50,.12)]; }
   .input-soft { @apply w-full rounded-xl border border-input bg-white/80 px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15; }
   .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-50; }
+  .menu-item { @apply flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-secondary; }
   .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-xl border bg-white/70 px-3 py-2 text-sm font-medium transition hover:border-primary/40 hover:bg-white; }
   .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
   .shimmer-gold { background: linear-gradient(100deg, hsl(345 38% 38%) 0%, hsl(38 60% 55%) 45%, hsl(345 38% 38%) 90%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 6s ease-in-out infinite; }

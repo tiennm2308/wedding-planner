@@ -5,7 +5,7 @@ guests & seating, vendors, venue scoring, concept, run-of-show, travel, risks, e
 post-wedding gift ledger.
 
 - **Hosting:** static site on GitHub Pages (`.github/workflows/pages.yml`).
-- **Data:** each user's plan is a JSON file in their own Google Drive (scope `drive.file`);
+- **Data:** sign in with Google; each user's plan is a private save in their account's hidden app-data folder (scope `drive.appdata`), written only when they press Save;
   the site and GitHub never store wedding data. See `docs/decisions/0002-google-drive-storage.md`.
 
 ## Develop

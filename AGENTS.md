@@ -7,7 +7,8 @@ Instructions for every coding agent (Codex, Claude, Muse). Read first:
 
 A private wedding-planning web app for a Vietnam–Japan wedding. Stack: Next.js (App Router,
 static export), TypeScript, Tailwind CSS. Hosted on GitHub Pages; each user's data is a JSON file
-in their own Google Drive (`drive.file` scope), see `docs/decisions/0002-google-drive-storage.md`.
+in the private app-data folder of their own Google account (`drive.appdata` scope), saved only
+when they press Save; see `docs/decisions/0004-login-and-private-save.md`.
 
 ## Commands
 
@@ -24,7 +25,8 @@ npm test             # unit tests (vitest)
 - **No real wedding data.** No real names, dates, venues, prices or guests unless the task gives them.
   Use fake samples (`Sample Guest 01`, `Venue A`, `2099-01-01`).
 - **Storage:** no server. Never add analytics, trackers or any request that sends plan data anywhere
-  except the user's own Google Drive file. Keep scope `drive.file`; never persist OAuth tokens.
+  except the user's own private save. Keep scopes `openid email profile drive.appdata`; never persist
+  OAuth tokens; writes only from trusted user events (Save button / Ctrl+S).
 - **Static export:** no server actions, route handlers or middleware.
 - **Secrets:** never read or create `.env.local`; update `.env.example` with placeholders only.
 - **Money:** integer minor units + currency (`VND` | `JPY`), see engineering conventions.

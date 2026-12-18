@@ -1,6 +1,6 @@
 # 0002: Store plan data in the owner's Google Drive; host as a static site
 
-Date: 2026-12-18 · Status: accepted (owner request) · Supersedes the Supabase part of 0001
+Date: 2026-12-18 · Status: storage location superseded by 0004 · Supersedes the Supabase part of 0001
 
 ## Decision
 - The app is a static Next.js export hosted on GitHub Pages. It has no server and no database.

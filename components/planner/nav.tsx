@@ -1,5 +1,4 @@
 "use client";
-import { SyncBadge } from "./sync-ui";
 import { Logo } from "./logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -66,7 +65,6 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="px-2"><SyncBadge /></div>
     </aside>
   );
 }
@@ -80,7 +78,6 @@ export function MobileNav() {
       {open && (
         <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-background p-4 pb-24" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex justify-center"><SyncBadge /></div>
             <div className="grid grid-cols-3 gap-2">
               {all.map((it) => { const Icon = it.icon; return (
                 <Link key={it.href} href={it.href} onClick={() => setOpen(false)}

@@ -1,6 +1,6 @@
 "use client";
 // Local-first store: the plan lives in this browser (localStorage) as a cache; the
-// durable copy is the owner's Google Drive file (see drive.ts / sync.ts).
+// durable copy is the user's private save in their Google account (see cloud.ts / session.ts).
 import { useSyncExternalStore } from "react";
 import { emptyData } from "./logic";
 import type { PlannerData } from "./types";
@@ -30,7 +30,7 @@ function save(next: PlannerData, origin: "local" | "remote" = "local") {
   changeListeners.forEach((l) => l(origin));
 }
 
-/** Called after every change; origin "remote" = data just loaded from Drive. */
+/** Called after every change; origin "remote" = data just loaded from the account save. */
 export function onChange(fn: (origin: "local" | "remote") => void) {
   changeListeners.add(fn);
   return () => { changeListeners.delete(fn); };

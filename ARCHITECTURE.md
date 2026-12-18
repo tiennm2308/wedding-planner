@@ -1,7 +1,7 @@
 # Kiến trúc: Wedding Planner
 
 Web lập kế hoạch cưới Việt–Nhật. Web chạy dạng **trang tĩnh trên GitHub Pages**. **Dữ liệu nằm trong
-Google Drive của chính người dùng.** Không có server, không có database (xem ADR 0002).
+vùng lưu riêng (appDataFolder) trong tài khoản Google của chính người dùng.** Không có server, không có database (ADR 0002, 0004). Phải đăng nhập (hoặc chọn dùng thử) mới vào app; chỉ nút Lưu / Ctrl+S mới ghi lên tài khoản.
 
 ## Sơ đồ
 
@@ -10,8 +10,8 @@ flowchart LR
   GH[GitHub repo] -->|Actions: lint, test, build| PAGES[GitHub Pages<br/>HTML/JS tĩnh, không có dữ liệu]
   PAGES --> UI[Trình duyệt<br/>Next.js static export]
   UI <--> LS[(localStorage<br/>bản cache trên máy)]
-  UI -->|Google Identity Services<br/>scope drive.file| G[Google OAuth]
-  UI <-->|Drive API v3| DRIVE[(Google Drive của người dùng<br/>wedding-planner-data.json)]
+  UI -->|Google Identity Services<br/>scope drive.appdata + openid| G[Google OAuth]
+  UI <-->|Drive API v3| DRIVE[(appDataFolder của người dùng<br/>planner-save.json, ẩn)]
 ```
 
 ## Lớp code
@@ -30,17 +30,17 @@ flowchart LR
 | Kiến thức nghề | `lib/planner/templates.ts` | Checklist 27 việc, tỷ lệ ngân sách, nghi lễ VN/JP, kịch bản ngày cưới, rủi ro mẫu |
 | Logic thuần | `lib/planner/logic.ts` (+ `logic.test.ts`) | Ngày/đếm ngược theo múi giờ, tiền VND/JPY với tỷ giá có ngày, đường găng, RSVP, điểm địa điểm, rủi ro |
 | Lưu trên máy | `lib/planner/store.ts` | `useSyncExternalStore` + localStorage, export/import JSON |
-| Google Drive | `lib/planner/drive.ts` | GIS token (chỉ giữ trong bộ nhớ), tìm/tạo/đọc/ghi file |
+| Tài khoản & bản lưu | `lib/planner/cloud.ts`, `session.ts`, `session-logic.ts`, `components/planner/account-ui.tsx` | GIS token chỉ trong bộ nhớ; đọc/ghi bản lưu trong appDataFolder; màn hình đăng nhập, nút Lưu, xử lý xung đột |
 | Đồng bộ | `lib/planner/sync.ts`, `components/planner/sync-ui.tsx` | Tự lưu sau 2,5 giây; phát hiện xung đột qua `modifiedTime`; có nút đăng xuất và xoá dữ liệu trên máy |
 
 ## Quy tắc dữ liệu
 
 - Tiền là số nguyên kèm mã tiền tệ. Chỉ quy đổi khi có tỷ giá do người dùng nhập, có ghi ngày.
-- Không bao giờ âm thầm ghi đè file Drive đã bị sửa ở thiết bị khác: dừng lại và hỏi người dùng giữ bản nào.
-- Không analytics, không tracker. Dữ liệu kế hoạch chỉ đi tới file Drive của người dùng. Gợi ý trực tuyến (có thể tắt) chỉ gửi tên thành phố, toạ độ và từ khoá phong cách (ADR 0003).
+- Không bao giờ âm thầm ghi đè bản lưu đã bị sửa ở thiết bị khác: dừng lại và hỏi người dùng giữ bản nào.
+- Không analytics, không tracker. Dữ liệu kế hoạch chỉ đi tới bản lưu riêng của người dùng. Gợi ý trực tuyến (có thể tắt) chỉ gửi tên thành phố, toạ độ và từ khoá phong cách (ADR 0003).
 
 ## Build & triển khai
 
 - Local: `npm run dev`. Kiểm tra: `npm run lint && npm run typecheck && npm test && npm run build`.
 - Pages: `.github/workflows/pages.yml` build với `NEXT_PUBLIC_BASE_PATH=/<repo>` và biến repo `GOOGLE_CLIENT_ID`.
-- Giới hạn: không có RSVP online cho từng khách (cần backend). Mỗi trình duyệt có bộ nhớ riêng, Drive là bản gốc.
+- Giới hạn: không có RSVP online cho từng khách (cần backend). Mỗi trình duyệt có bộ nhớ riêng, bản lưu trong tài khoản là bản gốc.

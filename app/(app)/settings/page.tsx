@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { Download, RotateCcw, Upload } from "lucide-react";
-import { DriveCard } from "@/components/planner/sync-ui";
+import { AccountCard } from "@/components/planner/account-ui";
 import { Card, ConfirmButton, Field, NumberInput, PageHeader } from "@/components/planner/ui";
 import { fmtDate } from "@/lib/planner/logic";
 import { exportJson, importJson, resetAll, update, usePlanner } from "@/lib/planner/store";
@@ -41,7 +41,7 @@ export default function SettingsPage() {
                 <input className="input-soft py-1 text-xs" value={c.location} onChange={(e) => setC(c.id, { location: e.target.value })} placeholder="Địa điểm" /></div>
             </div>))}</div>
         </Card>}
-        <Card title="Google Drive (nơi lưu dữ liệu)" className="lg:col-span-2"><DriveCard /></Card>
+        <Card title="Tài khoản & bản lưu" className="lg:col-span-2"><AccountCard /></Card>
         <Card title="Sao lưu">
           <p className="mb-3 text-sm text-muted-foreground">File JSON chứa toàn bộ kế hoạch. Có thể mở lại trên máy khác.{p && ` Tạo ngày ${fmtDate(p.createdAt)}.`}</p>
           <div className="flex flex-wrap gap-2">

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-18 — Login & private save
+- Sign-in screen (Google) before the app; "try without an account" keeps data in the browser only.
+- After sign-in the personal save opens automatically; unsaved work based on the latest save is kept.
+- Save button (and Ctrl/⌘+S) in a new top bar, with "unsaved changes" state and leave-page warning.
+- The save lives in the account's hidden app-data folder (not visible in Drive, not shareable); scope `drive.file` removed.
+- Scripted clicks/key presses cannot trigger a save; token kept in memory only; sign-out clears the browser copy.
+- Conflict dialog when the save changed on another device. Tests: session rules (42 total).
+
 ## 2026-12-18 — Ratings, reception view, menus & drinks
 - Vendor options show official hotel stars, a Google Maps reviews link and the couple's own star rating.
 - Brief: choose reception views (indoor, garden, sea, mountain, river/lake, rooftop); venues tagged and filterable by view.

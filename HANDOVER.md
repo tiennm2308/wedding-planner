@@ -2,15 +2,15 @@
 
 ## State (2026-12-18)
 - Static site (Next.js `output: "export"`), deployed by `.github/workflows/pages.yml` to GitHub Pages.
-- Data: owner's Google Drive file via `lib/planner/drive.ts` + `lib/planner/sync.ts` (ADR 0002);
+- Data: login gate + explicit Save to the user's Drive appDataFolder via `lib/planner/cloud.ts` + `session.ts` (ADR 0004);
   localStorage cache; JSON backup in Settings. Supabase template removed.
 - Home is `/plan` (brief → generated plan, ADR 0003). Online suggestions use free OSM/Openverse/Commons services.
-- Checks: `npm run lint`, `npm run typecheck`, `npm test` (34), `npm run build` pass.
+- Checks: `npm run lint`, `npm run typecheck`, `npm test` (42), `npm run build` pass.
 
 ## To go live (owner)
 1. `gh auth login`, create the GitHub repo, push `main`, enable Pages (source: GitHub Actions).
 2. Google Cloud: OAuth consent screen (External, Testing, add test users) + OAuth client ID (Web)
-   with authorized JavaScript origin `https://<user>.github.io`; enable Google Drive API.
+   with authorized JavaScript origin `https://<user>.github.io`; enable Google Drive API; on the consent screen add scope `.../auth/drive.appdata`.
 3. Repo variable `GOOGLE_CLIENT_ID` = that client ID; re-run the workflow.
 
 ## Next
