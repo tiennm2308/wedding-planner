@@ -1,4 +1,5 @@
 "use client";
+import { SyncBadge } from "./sync-ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -34,6 +35,7 @@ export const NAV = [
 ];
 
 const MOBILE = ["/dashboard", "/timeline", "/budget", "/guests"];
+const SHORT: Record<string, string> = { "/dashboard": "Tổng quan", "/timeline": "Việc cần làm", "/budget": "Ngân sách", "/guests": "Khách mời" };
 
 export function Sidebar() {
   const path = usePathname();
@@ -60,7 +62,7 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
-      <p className="px-2 text-[11px] text-muted-foreground">Dữ liệu lưu trong trình duyệt này. Sao lưu ở Cài đặt.</p>
+      <div className="px-2"><SyncBadge /></div>
     </aside>
   );
 }
@@ -74,6 +76,7 @@ export function MobileNav() {
       {open && (
         <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-background p-4 pb-24" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex justify-center"><SyncBadge /></div>
             <div className="grid grid-cols-3 gap-2">
               {all.map((it) => { const Icon = it.icon; return (
                 <Link key={it.href} href={it.href} onClick={() => setOpen(false)}
@@ -88,7 +91,7 @@ export function MobileNav() {
       <nav className="fixed inset-x-0 bottom-0 z-50 flex border-t bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {all.filter((i) => MOBILE.includes(i.href)).map((it) => { const Icon = it.icon; return (
           <Link key={it.href} href={it.href} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${path === it.href ? "text-primary" : "text-muted-foreground"}`}>
-            <Icon size={20} /> {it.label.split(" ")[0]}
+            <Icon size={20} /> {SHORT[it.href] ?? it.label}
           </Link>
         ); })}
         <button onClick={() => setOpen(!open)} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${open ? "text-primary" : "text-muted-foreground"}`}>

@@ -117,7 +117,7 @@ function TaskEditor({ t, all }: { t: TimelineTask; all: TimelineTask[] }) {
     setErr(""); set({ dependsOn });
   }
   return (
-    <div className="grid gap-3 border-t bg-secondary/40 p-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 border-t bg-secondary/40 p-4 sm:grid-cols-2">
       <Field label="Tên việc" className="sm:col-span-2"><input className="input-soft" value={t.title} onChange={(e) => set({ title: e.target.value })} /></Field>
       <Field label="Hướng dẫn / chi tiết" className="sm:col-span-2"><textarea className="input-soft min-h-[70px]" value={t.detail} onChange={(e) => set({ detail: e.target.value })} /></Field>
       <Field label="Hạn chót"><input type="date" className="input-soft" value={t.dueDate} onChange={(e) => set({ dueDate: e.target.value })} /></Field>

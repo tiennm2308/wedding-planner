@@ -67,7 +67,7 @@ function VendorEditor({ v, onClose }: { v: Vendor; onClose: () => void }) {
   const linked = d.budget.filter((b) => b.vendorId === v.id);
   return (
     <Card className="mt-5" title={v.name} action={<button className="text-xs text-muted-foreground" onClick={onClose}>Đóng</button>}>
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         <Field label="Tên" className="sm:col-span-2"><input className="input-soft" value={v.name} onChange={(e) => set({ name: e.target.value })} /></Field>
         <Field label="Loại"><select className="input-soft" value={v.type} onChange={(e) => set({ type: e.target.value })}>{VENDOR_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Trạng thái"><select className="input-soft" value={v.status} onChange={(e) => set({ status: e.target.value as VendorStatus })}>{COLS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></Field>

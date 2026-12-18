@@ -68,7 +68,7 @@ export default function Dashboard() {
         <Stat label="Khách xác nhận" value={rs.yes} hint={`${rs.pending} chờ trả lời · mục tiêu ${p.guestTarget || "–"}`} href="/guests" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Tiến độ tổng thể">
           <div className="flex justify-around py-2">
             <Ring value={prog.timeline} label="Checklist" />
@@ -93,7 +93,7 @@ export default function Dashboard() {
             <div className="flex flex-col items-center gap-4 sm:flex-row lg:flex-col xl:flex-row">
               <Donut size={150} parts={cats.map(([k, v], i) => ({ label: k, value: v.committed, color: CHART_COLORS[i % CHART_COLORS.length] }))}
                 center={<><div className="text-[11px] text-muted-foreground">đã cam kết</div><div className="font-display text-lg font-semibold">{fmtMoney(bs.committed, bs.currency, true)}</div></>} />
-              <ul className="w-full space-y-1 text-xs">
+              <ul className="w-full min-w-0 flex-1 space-y-1 text-xs">
                 {cats.slice(0, 6).map(([k, v], i) => (
                   <li key={k} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />
                     <span className="flex-1 truncate">{k}</span><span className="tabular-nums text-muted-foreground">{fmtMoney(v.committed, bs.currency, true)}</span></li>
@@ -126,7 +126,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Đường găng" className="lg:col-span-2" action={<span className="text-xs text-muted-foreground">chuỗi việc quyết định tiến độ</span>}>
           {crit.length ? (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -149,7 +149,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Các nghi lễ">
           <ul className="divide-y text-sm">{p.ceremonies.map((c) => (
             <li key={c.id} className="flex items-center justify-between py-2"><span>{c.country === "VN" ? "🇻🇳" : "🇯🇵"} {c.name}</span>

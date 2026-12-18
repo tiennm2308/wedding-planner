@@ -7,3 +7,6 @@
 - **Money**: `amount_minor bigint` + `currency text check (currency in ('VND','JPY'))`;
   conversions use `exchange_rates(date, from, to, rate, source)`.
 - **i18n**: `lib/i18n/vi.ts` dictionary; components never hard-code UI strings.
+
+
+> **Superseded 2026-12-18 by ADR 0002:** no Supabase. Static export + Google Drive file per user (`lib/planner/drive.ts`, `lib/planner/sync.ts`); local cache in `lib/planner/store.ts`.

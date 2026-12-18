@@ -97,8 +97,8 @@ function ItemRow({ b, open, onToggle, cats }: { b: BudgetItem; open: boolean; on
     <div className="py-3">
       <button onClick={onToggle} className="flex w-full items-center gap-3 text-left">
         <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{b.name}</div>
-          <div className="text-[11px] text-muted-foreground">{b.category}{vendor ? ` · ${vendor.name}` : ""}{b.contract > 0 ? " · đã có hợp đồng" : ""}</div></div>
-        <div className="w-28 shrink-0 sm:w-40"><Bar value={paid} max={committed} tone={out === 0 && committed > 0 ? "good" : "primary"} /></div>
+          <div className="truncate text-[11px] text-muted-foreground">{b.category !== b.name ? b.category : ""}{vendor ? ` · ${vendor.name}` : ""}{b.contract > 0 ? " · đã có hợp đồng" : ""}</div></div>
+        <div className="hidden w-28 shrink-0 sm:block sm:w-40"><Bar value={paid} max={committed} tone={out === 0 && committed > 0 ? "good" : "primary"} /></div>
         <div className="w-28 shrink-0 text-right text-sm tabular-nums">{fmtMoney(committed, b.currency, true)}
           {shown !== null && b.currency !== d.profile!.displayCurrency && <div className="text-[10px] text-muted-foreground">≈ {fmtMoney(shown, d.profile!.displayCurrency, true)}</div>}
           {out > 0 && <div className="text-[10px] text-amber-700">nợ {fmtMoney(out, b.currency, true)}</div>}</div>

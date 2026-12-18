@@ -20,7 +20,7 @@ export default function RisksPage() {
       <PageHeader eyebrow="Hậu cần" title="Quản lý rủi ro" desc="Điểm = khả năng × mức ảnh hưởng (1–5). Rủi ro đỏ cần có phương án dự phòng rõ ràng và người chịu trách nhiệm."
         actions={<button className="btn-primary" onClick={() => { const x: Risk = { id: uid(), title: "Rủi ro mới", category: "Khác", likelihood: 2, impact: 2, mitigation: "", contingency: "", owner: "", status: "open" }; upsert("risks", x); setSel(x.id); }}><Plus size={15} /> Thêm</button>} />
       {!d.risks.length ? <Empty icon={<ShieldAlert />} title="Chưa có rủi ro" /> : (
-        <div className="grid gap-4 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
           <Card title="Ma trận rủi ro" className="lg:col-span-2">
             <div className="flex gap-2">
               <div className="flex flex-col justify-between py-1 text-[10px] text-muted-foreground [writing-mode:vertical-rl] rotate-180">Khả năng xảy ra →</div>
@@ -47,7 +47,7 @@ export default function RisksPage() {
       )}
       {r && (
         <Card title="Chi tiết rủi ro" className="mt-4" action={<button className="text-xs text-muted-foreground" onClick={() => setSel(null)}>Đóng</button>}>
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <Field label="Rủi ro" className="sm:col-span-2"><input className="input-soft" value={r.title} onChange={(e) => patch("risks", r.id, { title: e.target.value })} /></Field>
             <Field label="Nhóm"><select className="input-soft" value={r.category} onChange={(e) => patch("risks", r.id, { category: e.target.value })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
             <Field label="Trạng thái"><select className="input-soft" value={r.status} onChange={(e) => patch("risks", r.id, { status: e.target.value as Risk["status"] })}><option value="open">Mở</option><option value="watch">Theo dõi</option><option value="closed">Đã đóng</option></select></Field>

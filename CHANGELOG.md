@@ -10,3 +10,10 @@
 - Data stored in browser localStorage (`wedding-planner.v1`); JSON export/import. Supabase sync not wired yet.
 - Vitest unit tests for planner logic; ESLint ignores `.next/`.
 - UI strings are inline Vietnamese for now (i18n extraction is a follow-up).
+
+## 2026-12-18 — Static site + Google Drive storage
+- Google Drive sync (drive.file scope, conflict detection, sign-out & wipe device); setup can open a plan from Drive.
+- Static export for GitHub Pages + deploy workflow; removed Supabase template (auth pages, proxy, deps).
+- UX fixes from audit: mobile cards no longer clipped, guest rows wrap RSVP buttons, clearer bottom-nav labels,
+  budget rows without duplicated category, dashboard legend not truncated.
+- Late planning start: seeded deadlines are moved to today instead of appearing overdue on day one.

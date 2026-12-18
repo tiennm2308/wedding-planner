@@ -19,7 +19,7 @@ export default function ConceptPage() {
   return (
     <div>
       <PageHeader eyebrow="Quyết định" title="Wedding Concept" desc="Phong cách, bảng màu, moodboard và danh sách trang trí — để mọi nhà cung cấp nhìn cùng một hình dung." />
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Phong cách & chủ đề">
           <Field label="Chủ đề"><input className="input-soft" value={c.theme} onChange={(e) => set({ theme: e.target.value })} placeholder="Ví dụ: Mùa xuân ấm áp" /></Field>
           <div className="mt-3 flex flex-wrap gap-1.5">{STYLES.map((s) => (
@@ -31,7 +31,7 @@ export default function ConceptPage() {
             <label key={i} className="relative flex-1 cursor-pointer" style={{ background: col }}>
               <input type="color" className="absolute inset-0 opacity-0" value={col} onChange={(e) => set({ palette: c.palette.map((x, j) => (j === i ? e.target.value : x)) })} />
               <span className="absolute bottom-1 left-1 rounded bg-white/80 px-1 font-mono text-[10px]">{col}</span></label>))}</div>
-          <div className="grid gap-2 sm:grid-cols-3">{PALETTES.map((pl) => (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{PALETTES.map((pl) => (
             <button key={pl.name} onClick={() => set({ palette: pl.colors })} className="rounded-xl border bg-white p-2 text-left transition hover:border-primary">
               <div className="flex h-6 overflow-hidden rounded-md">{pl.colors.map((x) => <span key={x} className="flex-1" style={{ background: x }} />)}</div>
               <div className="mt-1 text-xs">{pl.name}</div></button>))}</div>

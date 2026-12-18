@@ -48,6 +48,12 @@ describe("timeline", () => {
     expect(hasCycle(t)).toBe(false);
     expect(t.every((x) => x.dependsOn.every((d) => t.some((y) => y.id === d)))).toBe(true);
   });
+  it("does not seed overdue deadlines when planning starts late", () => {
+    const t = seedTasks("2099-06-01", "2099-03-01");
+    expect(t.every((x) => x.dueDate >= "2099-03-01")).toBe(true);
+    expect(t.find((x) => x.title === "Ngày cưới")!.dueDate).toBe("2099-06-01");
+    expect(t.some((x) => x.dueDate > "2099-06-01")).toBe(true); // post-wedding tasks keep their dates
+  });
   it("finds the critical chain and detects cycles", () => {
     const mk = (id: string, dur: number, deps: string[] = [], status: TimelineTask["status"] = "todo"): TimelineTask =>
       ({ id, title: id, detail: "", phase: "", category: "", dueDate: "2099-01-01", status, owner: "", milestone: false, durationDays: dur, dependsOn: deps, notes: "" });

@@ -10,4 +10,4 @@
 | 5 Guests-facing | Wedding Invitation (e-invite + RSVP link) | planned |
 | 6 After | Post-Wedding (gifts, thank-you tracking) | planned |
 
-Deployment target and production Supabase project: not decided (owner approval required).
+Deployment: GitHub Pages (static) · Data: owner Google Drive (ADR 0002). Going live needs the owner (repo, OAuth client).

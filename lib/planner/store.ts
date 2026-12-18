@@ -1,6 +1,6 @@
 "use client";
-// Local-first store: the plan lives in this browser (localStorage) until a Supabase
-// project is connected. Same shape will be persisted server-side later.
+// Local-first store: the plan lives in this browser (localStorage) as a cache; the
+// durable copy is the owner's Google Drive file (see drive.ts / sync.ts).
 import { useSyncExternalStore } from "react";
 import { emptyData } from "./logic";
 import type { PlannerData } from "./types";
@@ -21,11 +21,30 @@ function load(): PlannerData {
   return cache;
 }
 
-function save(next: PlannerData) {
+const changeListeners = new Set<(origin: "local" | "remote") => void>();
+
+function save(next: PlannerData, origin: "local" | "remote" = "local") {
   cache = next;
   try { window.localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage full or blocked */ }
   listeners.forEach((l) => l());
+  changeListeners.forEach((l) => l(origin));
 }
+
+/** Called after every change; origin "remote" = data just loaded from Drive. */
+export function onChange(fn: (origin: "local" | "remote") => void) {
+  changeListeners.add(fn);
+  return () => { changeListeners.delete(fn); };
+}
+
+export function snapshot(): PlannerData { return load(); }
+
+export function parsePlanner(text: string): PlannerData {
+  const d = JSON.parse(text) as PlannerData;
+  if (d?.version !== 1 || !Array.isArray(d.tasks)) throw new Error("File không đúng định dạng Wedding Planner");
+  return { ...emptyData(), ...d };
+}
+
+export function replaceFromRemote(d: PlannerData) { save(d, "remote"); }
 
 export function update(fn: (d: PlannerData) => PlannerData) { save(fn(load())); }
 
@@ -48,11 +67,7 @@ export function useHydrated(): boolean {
 
 export function exportJson(): string { return JSON.stringify(load(), null, 2); }
 
-export function importJson(text: string) {
-  const d = JSON.parse(text) as PlannerData;
-  if (d?.version !== 1 || !Array.isArray(d.tasks)) throw new Error("File không đúng định dạng Wedding Planner");
-  save({ ...emptyData(), ...d });
-}
+export function importJson(text: string) { save(parsePlanner(text)); }
 
 export function resetAll() { save(emptyData()); }
 

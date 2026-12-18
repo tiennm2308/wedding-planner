@@ -23,7 +23,7 @@ export default function TravelPage() {
         <Stat label="Đã đặt vé" value={d.trips.filter((t) => t.status !== "planning").length} tone="good" />
         <Stat label="Cần đón sân bay" value={d.trips.filter((t) => t.pickup).length} tone="warn" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Chuyến bay" className="lg:col-span-2" action={<button className="btn-primary" onClick={() => update((x) => ({ ...x, trips: [...x.trips, { id: uid(), who: "Nhóm mới", people: 1, from: "HAN", to: "NRT", flight: "", depart: "", arrive: "", pickup: true, status: "planning", notes: "" }] }))}><Plus size={15} /> Thêm</button>}>
           <div className="space-y-3">{d.trips.map((t) => (
             <div key={t.id} className="rounded-2xl border bg-white p-3">
@@ -37,7 +37,7 @@ export default function TravelPage() {
                 <div className="relative h-px flex-1 bg-border"><Plane size={16} className="absolute -top-2 left-1/2 -translate-x-1/2 rotate-45 bg-white text-primary" /></div>
                 <div className="text-center"><select className="bg-transparent font-display text-2xl font-semibold outline-none" value={t.to} onChange={(e) => setTrip(t.id, { to: e.target.value })}>{AIRPORTS.map((a) => <option key={a}>{a}</option>)}</select><div className="text-[10px] text-muted-foreground">{TZ[t.to]}</div></div>
               </div>
-              <div className="grid gap-2 text-xs sm:grid-cols-5">
+              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-5">
                 <Field label="Số người"><NumberInput value={t.people} min={1} onChange={(n) => setTrip(t.id, { people: Math.max(1, n) })} /></Field>
                 <Field label="Chuyến bay"><input className="input-soft" value={t.flight} onChange={(e) => setTrip(t.id, { flight: e.target.value })} placeholder="VN300…" /></Field>
                 <Field label={`Cất cánh (${TZ[t.from]})`}><input type="datetime-local" className="input-soft" value={t.depart} onChange={(e) => setTrip(t.id, { depart: e.target.value })} /></Field>

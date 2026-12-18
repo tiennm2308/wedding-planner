@@ -93,16 +93,23 @@ export function upcomingPayments(items: BudgetItem[], horizonDays = 45, today = 
 }
 
 // --------------------------------------------------------------- timeline
-export function seedTasks(weddingDate: string): TimelineTask[] {
+export function seedTasks(weddingDate: string, today?: string): TimelineTask[] {
   const ids = new Map(CHECKLIST.map(([key]) => [key, uid()]));
   return CHECKLIST.map(([key, phase, category, title, detail, duration, milestone, deps]) => {
     const ph = PHASES.find((p) => p.key === phase)!;
     return {
       id: ids.get(key)!, title, detail, phase, category, status: "todo", owner: "", notes: "",
-      dueDate: addDays(weddingDate, -ph.daysBefore), milestone, durationDays: duration,
+      dueDate: clampDue(addDays(weddingDate, -ph.daysBefore), weddingDate, today), milestone, durationDays: duration,
       dependsOn: deps.map((d) => ids.get(d)!).filter(Boolean),
     };
   });
+}
+
+/** A late start (wedding < 12 months away) compresses early deadlines to today instead of
+ * showing them overdue on day one; nothing moves past the wedding date. */
+function clampDue(due: string, weddingDate: string, today?: string): string {
+  if (!today || due >= today) return due;
+  return today < weddingDate ? today : due;
 }
 
 export function hasCycle(tasks: TimelineTask[]): boolean {
@@ -210,7 +217,7 @@ export function emptyData(): PlannerData {
 /** First-run setup: profile + expert templates scaled to the owner's own numbers. */
 export function setupWedding(data: PlannerData, profile: WeddingProfile, opts: { checklist: boolean; budget: boolean; risks: boolean }): PlannerData {
   const next: PlannerData = { ...data, profile };
-  if (opts.checklist && data.tasks.length === 0) next.tasks = seedTasks(profile.weddingDate);
+  if (opts.checklist && data.tasks.length === 0) next.tasks = seedTasks(profile.weddingDate, todayIso(profile.timezone));
   if (opts.budget && data.budget.length === 0 && profile.budgetTotal > 0)
     next.budget = BUDGET_GUIDE.map((g) => ({
       id: uid(), category: g.category, name: g.category, currency: profile.budgetCurrency,

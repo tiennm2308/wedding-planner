@@ -23,7 +23,7 @@ export default function PostWeddingPage() {
         <Stat label="Đã cảm ơn" value={`${thanked}/${attended.length}`} tone={thanked === attended.length && attended.length ? "good" : "warn"} />
         <Stat label="Việc sau cưới" value={`${doneChecklist}/${d.postChecklist.length}`} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Sổ tiền mừng" className="lg:col-span-2" action={<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} /> Chưa cảm ơn</label>}>
           <input className="input-soft mb-3" placeholder="Tìm khách…" value={q} onChange={(e) => setQ(e.target.value)} />
           {attended.length ? <div className="divide-y">{shown.map((g) => (

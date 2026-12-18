@@ -1,16 +1,21 @@
 # Wedding Planner
 
-Private planning app for a Vietnam–Japan wedding: timeline, budget (VND/JPY), guests and seating,
-vendors, venues, concept, wedding-day run-of-show, travel, risks, e-invitation, post-wedding.
+Private wedding planner for a Vietnam–Japan wedding: timeline with critical path, VND/JPY budget,
+guests & seating, vendors, venue scoring, concept, run-of-show, travel, risks, e-invite preview,
+post-wedding gift ledger.
 
-Status: **scaffold** (official Next.js `with-supabase` template). Modules are being built as small
-tasks by the AI Software Factory. See [ROADMAP.md](ROADMAP.md) and [BACKLOG.md](BACKLOG.md).
+- **Hosting:** static site on GitHub Pages (`.github/workflows/pages.yml`).
+- **Data:** each user's plan is a JSON file in their own Google Drive (scope `drive.file`);
+  the site and GitHub never store wedding data. See `docs/decisions/0002-google-drive-storage.md`.
 
-## Run locally
+## Develop
 
-1. Create a free Supabase project (development only).
-2. `cp .env.example .env.local` and fill in the project URL and publishable (anon) key.
-3. `npm install && npm run dev`, then open http://localhost:3000.
+```bash
+npm install
+npm run dev        # http://localhost:3000 (data in this browser only unless a client ID is set)
+npm run lint && npm run typecheck && npm test && npm run build
+```
 
-Docs: [requirements](docs/requirements/README.md) · [architecture](docs/architecture/README.md) ·
-[decisions](docs/decisions/) · [handover](HANDOVER.md) · template notes: [docs/template-README.md](docs/template-README.md)
+Optional for local Drive testing: `NEXT_PUBLIC_GOOGLE_CLIENT_ID=<web client id> npm run dev`
+(add `http://localhost:3000` as an authorized JavaScript origin). Synthetic sample data for
+trying the UI: `docs/sample-data.synthetic.json` (Settings → Khôi phục từ file).

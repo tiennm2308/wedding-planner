@@ -1,12 +1,18 @@
 # Handover
 
 ## State (2026-12-18)
-- Planner UI v0.1 built directly (not via orchestrator tasks). `npm run lint`, `npm run typecheck`, `npm test` (12), `npm run build` all pass.
-- Local-first: all data in browser localStorage; backup via Settings → JSON.
-- Template auth pages (`app/auth`, `app/protected`) still present; `proxy.ts` skips auth without env vars.
+- Static site (Next.js `output: "export"`), deployed by `.github/workflows/pages.yml` to GitHub Pages.
+- Data: owner's Google Drive file via `lib/planner/drive.ts` + `lib/planner/sync.ts` (ADR 0002);
+  localStorage cache; JSON backup in Settings. Supabase template removed.
+- Checks: `npm run lint`, `npm run typecheck`, `npm test` (13), `npm run build` pass.
+
+## To go live (owner)
+1. `gh auth login`, create the GitHub repo, push `main`, enable Pages (source: GitHub Actions).
+2. Google Cloud: OAuth consent screen (External, Testing, add test users) + OAuth client ID (Web)
+   with authorized JavaScript origin `https://<user>.github.io`; enable Google Drive API.
+3. Repo variable `GOOGLE_CLIENT_ID` = that client ID; re-run the workflow.
 
 ## Next
-1. Supabase schema + RLS, auth, sync of the localStorage model (keep JSON import as migration path).
-2. Public e-invite page with per-guest RSVP link (needs server).
-3. Extract UI strings for i18n (vi/ja/en).
-4. Remove/adapt template auth pages.
+1. Shared plan between partners (Drive file sharing + file picker).
+2. Calendar (.ics) export of deadlines and payments; CSV import/export of guests; printable seating.
+3. Extract UI strings to `lib/i18n/` (vi/ja/en).

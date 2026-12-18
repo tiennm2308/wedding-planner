@@ -19,7 +19,7 @@ export default function InvitationPage() {
   return (
     <div>
       <PageHeader eyebrow="Khách" title="Thiệp cưới điện tử" desc="Soạn nội dung và xem trước. Bản công khai có link RSVP riêng cho từng khách sẽ có khi nối server (Supabase)." />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="Nội dung">
           <div className="space-y-3">
             <div className="flex gap-2">{(Object.keys(STYLES) as Invitation["style"][]).map((k) => <button key={k} onClick={() => set({ style: k })} className={`rounded-full border px-3 py-1 text-sm ${inv.style === k ? "border-primary bg-primary text-primary-foreground" : "bg-white"}`}>{STYLES[k].label}</button>)}</div>

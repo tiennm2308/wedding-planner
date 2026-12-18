@@ -53,7 +53,7 @@ function GuestList() {
     update((x) => ({ ...x, guests: [...x.guests, ...rows] })); setBulk("");
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2" title="Danh sách" action={<button className="btn-primary" onClick={() => { const g = newGuest("Khách mới"); upsert("guests", g); setOpen(g.id); }}><UserPlus size={15} /> Thêm</button>}>
         <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
           <div className="relative"><Search size={15} className="absolute left-3 top-2.5 text-muted-foreground" /><input className="input-soft pl-8" placeholder="Tìm tên…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -62,11 +62,11 @@ function GuestList() {
         </div>
         {shown.length ? <div className="divide-y">{shown.map((g) => (
           <div key={g.id} className="py-2.5">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <button onClick={() => setOpen(open === g.id ? null : g.id)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{(g.name || "?").trim().charAt(0).toUpperCase()}</button>
-              <button onClick={() => setOpen(open === g.id ? null : g.id)} className="min-w-0 flex-1 text-left"><div className="truncate text-sm font-medium">{g.name || "(chưa có tên)"} {g.partySize > 1 && <span className="text-muted-foreground">+{g.partySize - 1}</span>}</div>
+              <button onClick={() => setOpen(open === g.id ? null : g.id)} className="min-w-[9rem] flex-1 text-left"><div className="truncate text-sm font-medium">{g.name || "(chưa có tên)"} {g.partySize > 1 && <span className="text-muted-foreground">+{g.partySize - 1}</span>}</div>
                 <div className="text-[11px] text-muted-foreground">{SIDE[g.side]} · {g.group} · {g.country === "VN" ? "🇻🇳" : "🇯🇵"}{g.tableId ? ` · ${d.tables.find((t) => t.id === g.tableId)?.name ?? ""}` : ""}{g.dietary ? ` · ${g.dietary}` : ""}</div></button>
-              <div className="flex shrink-0 gap-1">{(Object.keys(RSVP) as Guest["rsvp"][]).map((k) => (
+              <div className="ml-12 flex shrink-0 gap-1 sm:ml-0">{(Object.keys(RSVP) as Guest["rsvp"][]).map((k) => (
                 <button key={k} onClick={() => patch("guests", g.id, { rsvp: k })} className={`rounded-lg px-2 py-1 text-[11px] ${g.rsvp === k ? (k === "yes" ? "bg-emerald-600 text-white" : k === "no" ? "bg-red-600 text-white" : "bg-muted-foreground text-white") : "bg-muted"}`}>{RSVP[k].label}</button>))}</div>
             </div>
             {open === g.id && <GuestEditor g={g} />}
@@ -120,7 +120,7 @@ function Seating() {
   }
   const seat = (tableId: string) => { if (pick) { patch("guests", pick, { tableId }); setPick(null); } };
   return (
-    <div className="grid gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
       <Card title="Chưa xếp chỗ" className="lg:col-span-1">
         <p className="mb-2 text-xs text-muted-foreground">Chọn một khách rồi bấm vào bàn để xếp.</p>
         <div className="max-h-[60vh] space-y-1 overflow-y-auto">
@@ -137,7 +137,7 @@ function Seating() {
           {pick && <Chip tone="primary">Đang xếp: {d.guests.find((g) => g.id === pick)?.name}</Chip>}
         </div>
         {loads.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {loads.map(({ table, guests, people, over }) => (
               <div key={table.id} onClick={() => seat(table.id)} className={`card-soft cursor-pointer p-4 transition ${pick ? "hover:ring-2 hover:ring-primary" : ""} ${over ? "ring-2 ring-red-400" : ""}`}>
                 <div className="mb-2 flex items-center gap-2">
