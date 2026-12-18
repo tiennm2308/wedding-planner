@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 — One-page plan generator
+- `/plan` is the home page: a short brief → one button → full plan (timeline, budget per item with market average and range, who to contact, questions to ask, booking deadlines, run sheets, risks, decor, tables, travel, invitation).
+- Real vendor candidates from OpenStreetMap near the chosen cities (phone, website, map), 3–4 photo ideas per topic from Openverse / Wikimedia Commons; pick to add to the mood board.
+- Generated items are marked `auto`; edits make them the couple's own and survive regeneration.
+- Tests: generator and discovery (24 total).
+
 ## [Unreleased]
 - 2026-12-18: Project created from the official Next.js `with-supabase` template; added AGENTS.md,
   CLAUDE.md, roadmap, backlog and docs; registered with the AI Software Factory.

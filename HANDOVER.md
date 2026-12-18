@@ -4,7 +4,8 @@
 - Static site (Next.js `output: "export"`), deployed by `.github/workflows/pages.yml` to GitHub Pages.
 - Data: owner's Google Drive file via `lib/planner/drive.ts` + `lib/planner/sync.ts` (ADR 0002);
   localStorage cache; JSON backup in Settings. Supabase template removed.
-- Checks: `npm run lint`, `npm run typecheck`, `npm test` (13), `npm run build` pass.
+- Home is `/plan` (brief → generated plan, ADR 0003). Online suggestions use free OSM/Openverse/Commons services.
+- Checks: `npm run lint`, `npm run typecheck`, `npm test` (24), `npm run build` pass.
 
 ## To go live (owner)
 1. `gh auth login`, create the GitHub repo, push `main`, enable Pages (source: GitHub Actions).

@@ -1,14 +1,16 @@
 "use client";
-import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { usePlanner, useHydrated } from "@/lib/planner/store";
-import { SetupWizard } from "./setup-wizard";
-import { OpenFromDrive } from "./sync-ui";
 
+/** Without a plan, every page sends the couple to /plan (the one-page brief), except Settings. */
 export function SetupGate({ children }: { children: React.ReactNode }) {
   const data = usePlanner();
   const hydrated = useHydrated();
-  const path = usePathname();
-  if (!hydrated) return <div className="h-64 animate-pulse rounded-2xl bg-white/60" />;
-  if (!data.profile && path !== "/settings") return <><OpenFromDrive /><SetupWizard /></>;
+  const path = usePathname().replace(/\/$/, "");
+  const router = useRouter();
+  const redirect = hydrated && !data.profile && path !== "/settings" && path !== "/plan";
+  useEffect(() => { if (redirect) router.replace("/plan"); }, [redirect, router]);
+  if (!hydrated || redirect) return <div className="h-64 animate-pulse rounded-2xl bg-white/60" />;
   return <>{children}</>;
 }

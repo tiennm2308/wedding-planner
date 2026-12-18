@@ -72,7 +72,7 @@ export function importJson(text: string) { save(parsePlanner(text)); }
 export function resetAll() { save(emptyData()); }
 
 // Generic list helpers -------------------------------------------------------
-type ListKey = { [K in keyof PlannerData]: PlannerData[K] extends { id: string }[] ? K : never }[keyof PlannerData];
+type ListKey = { [K in keyof PlannerData]-?: PlannerData[K] extends { id: string }[] ? K : never }[keyof PlannerData];
 
 export function upsert<K extends ListKey>(key: K, item: PlannerData[K][number]) {
   update((d) => {
@@ -84,7 +84,8 @@ export function upsert<K extends ListKey>(key: K, item: PlannerData[K][number]) 
 }
 
 export function patch<K extends ListKey>(key: K, id: string, fields: Partial<PlannerData[K][number]>) {
-  update((d) => ({ ...d, [key]: (d[key] as { id: string }[]).map((x) => (x.id === id ? { ...x, ...fields } : x)) }));
+  // Any edit turns a generated ("gợi ý") item into the user's own, so regeneration keeps it.
+  update((d) => ({ ...d, [key]: (d[key] as { id: string; auto?: boolean }[]).map((x) => (x.id === id ? { ...x, ...fields, ...("auto" in x ? { auto: false } : {}) } : x)) }));
 }
 
 export function remove<K extends ListKey>(key: K, id: string) {

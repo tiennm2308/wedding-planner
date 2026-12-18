@@ -21,7 +21,7 @@ export interface WeddingProfile {
 export interface TimelineTask {
   id: string; title: string; detail: string; phase: string; category: string;
   dueDate: string; status: TaskStatus; owner: string; milestone: boolean;
-  durationDays: number; dependsOn: string[]; notes: string;
+  durationDays: number; dependsOn: string[]; notes: string; auto?: boolean;
 }
 
 export interface Payment { id: string; label: string; amount: number; dueDate: string; paidDate: string | null }
@@ -29,6 +29,7 @@ export interface Payment { id: string; label: string; amount: number; dueDate: s
 export interface BudgetItem {
   id: string; category: string; name: string; currency: Currency;
   estimate: number; contract: number; vendorId: string | null; payments: Payment[]; notes: string;
+  need?: string; low?: number; high?: number; auto?: boolean;
 }
 
 export interface Guest {
@@ -37,12 +38,15 @@ export interface Guest {
   invited: boolean; giftAmount: number; giftCurrency: Currency; thanked: boolean; notes: string;
 }
 
-export interface SeatTable { id: string; name: string; capacity: number; event: string }
+export interface SeatTable { id: string; name: string; capacity: number; event: string; auto?: boolean }
 
 export type VendorStatus = "research" | "contacted" | "quoted" | "booked" | "paid";
 export interface Vendor {
   id: string; type: string; name: string; contact: string; status: VendorStatus;
   quote: number; currency: Currency; rating: number; contractUrl: string; notes: string;
+  // Filled by the plan generator / public-map discovery (all optional for older data)
+  need?: string; phone?: string; website?: string; address?: string; mapUrl?: string;
+  source?: "osm" | "manual"; distanceKm?: number; auto?: boolean;
 }
 
 export interface Venue {
@@ -52,23 +56,45 @@ export interface Venue {
 }
 
 export interface MoodItem { id: string; url: string; tag: string; note: string }
-export interface DecorItem { id: string; name: string; qty: number; owner: string; done: boolean }
+export interface DecorItem { id: string; name: string; qty: number; owner: string; done: boolean; auto?: boolean }
 export interface Concept { theme: string; style: string; palette: string[]; mood: MoodItem[]; decor: DecorItem[]; notes: string }
 
-export interface DayItem { id: string; ceremonyId: string; start: string; end: string; title: string; location: string; owner: string; notes: string }
+export interface DayItem { id: string; ceremonyId: string; start: string; end: string; title: string; location: string; owner: string; notes: string; auto?: boolean }
 
-export interface Trip { id: string; who: string; people: number; from: string; to: string; flight: string; depart: string; arrive: string; pickup: boolean; status: "planning" | "booked" | "done"; notes: string }
-export interface Hotel { id: string; name: string; city: string; checkIn: string; checkOut: string; rooms: number; guests: string; booked: boolean }
+export interface Trip { id: string; who: string; people: number; from: string; to: string; flight: string; depart: string; arrive: string; pickup: boolean; status: "planning" | "booked" | "done"; notes: string; auto?: boolean }
+export interface Hotel { id: string; name: string; city: string; checkIn: string; checkOut: string; rooms: number; guests: string; booked: boolean; auto?: boolean }
 
-export interface Risk { id: string; title: string; category: string; likelihood: number; impact: number; mitigation: string; contingency: string; owner: string; status: "open" | "watch" | "closed" }
+export interface Risk { id: string; title: string; category: string; likelihood: number; impact: number; mitigation: string; contingency: string; owner: string; status: "open" | "watch" | "closed"; auto?: boolean }
 
 export interface Invitation { headline: string; message: string; hostsA: string; hostsB: string; rsvpBy: string; dress: string; style: "classic" | "floral" | "modern" }
 
 export interface GiftItem { id: string; from: string; item: string; thanked: boolean }
+
+/** The few answers the couple gives; everything else is generated from them. */
+export interface Brief {
+  partnerA: string; partnerB: string;
+  date: string;            // ISO date; when unknown, the 15th of the chosen month
+  dateFlexible: boolean;   // true = only the month is decided
+  country: "VN" | "JP" | "both";
+  cityVN: string; cityJP: string;
+  guestsBride: number; guestsGroom: number; guestsFromJP: number;
+  budget: number; currency: Currency; tier: "tight" | "mid" | "comfort";
+  style: string; priorities: string[]; ceremonies: string[];
+}
+
+export interface PhotoOption { id: string; topic: string; thumb: string; url: string; title: string; creator: string; license: string; landing: string }
+
+export interface Suggestions {
+  generatedAt: string;
+  photos: Record<string, PhotoOption[]>;          // topic -> 3–4 options
+  picked: Record<string, string>;                 // topic -> PhotoOption.id
+  discovery: { city: string; at: string; status: "ok" | "partial" | "failed"; note: string }[];
+}
 
 export interface PlannerData {
   version: 1; profile: WeddingProfile | null; tasks: TimelineTask[]; budget: BudgetItem[];
   guests: Guest[]; tables: SeatTable[]; vendors: Vendor[]; venues: Venue[]; venueWeights: Record<string, number>;
   concept: Concept; day: DayItem[]; trips: Trip[]; hotels: Hotel[]; risks: Risk[];
   invitation: Invitation; gifts: GiftItem[]; postChecklist: { id: string; title: string; done: boolean }[];
+  brief?: Brief; suggestions?: Suggestions;
 }

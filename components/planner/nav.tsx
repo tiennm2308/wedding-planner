@@ -5,12 +5,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarRange, Wallet, Users, Store, Landmark, Palette, Clock, Plane, ShieldAlert,
-  Mail, Gift, Settings, MoreHorizontal, LayoutDashboard,
+  Mail, Gift, Settings, MoreHorizontal, LayoutDashboard, Wand2,
 } from "lucide-react";
 import { useState } from "react";
 
 export const NAV = [
-  { group: "Tổng quan", items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }] },
+  { group: "Tổng quan", items: [
+    { href: "/plan", label: "Kế hoạch trọn gói", icon: Wand2 },
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  ] },
   { group: "Kế hoạch", items: [
     { href: "/timeline", label: "Master Timeline", icon: CalendarRange },
     { href: "/budget", label: "Ngân sách", icon: Wallet },
@@ -35,14 +38,14 @@ export const NAV = [
   { group: "", items: [{ href: "/settings", label: "Cài đặt & sao lưu", icon: Settings }] },
 ];
 
-const MOBILE = ["/dashboard", "/timeline", "/budget", "/guests"];
-const SHORT: Record<string, string> = { "/dashboard": "Tổng quan", "/timeline": "Việc cần làm", "/budget": "Ngân sách", "/guests": "Khách mời" };
+const MOBILE = ["/plan", "/timeline", "/budget", "/guests"];
+const SHORT: Record<string, string> = { "/plan": "Kế hoạch", "/timeline": "Việc cần làm", "/budget": "Ngân sách", "/guests": "Khách mời" };
 
 export function Sidebar() {
   const path = usePathname();
   return (
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r bg-white/60 px-3 py-5 backdrop-blur lg:flex">
-      <Link href="/dashboard" className="mb-5 flex items-center gap-2 px-2">
+      <Link href="/plan" className="mb-5 flex items-center gap-2 px-2">
         <Logo size={38} />
         <span className="title-sparkle font-display text-xl font-semibold shimmer-gold">Wedding Planner</span>
       </Link>

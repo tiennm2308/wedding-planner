@@ -18,8 +18,11 @@ flowchart LR
 
 | Lớp | File | Ghi chú |
 |---|---|---|
-| Trang (13 module) | `app/(app)/<module>/page.tsx` | dashboard, timeline, budget, guests, vendors, venues, concept, wedding-day, travel, risks, invitation, post-wedding, settings |
-| Khung giao diện | `app/(app)/layout.tsx`, `components/planner/nav.tsx`, `setup-gate.tsx`, `setup-wizard.tsx`, `ui.tsx` | Sidebar trên desktop, thanh dưới trên mobile; wizard 5 bước khi chưa có hồ sơ |
+| Kế hoạch trọn gói (trang chủ) | `app/(app)/plan/page.tsx`, `components/planner/plan-builder.tsx` | Nhập vài điểm ở trên, bấm một nút, kết quả bên dưới: ai làm gì, liên hệ ai, bình quân bao nhiêu, hạn đặt, ảnh mẫu (ADR 0003) |
+| Tạo kế hoạch | `lib/planner/generate.ts`, `lib/planner/market.ts` (+ test) | Quy tắc thuần, offline; mục tự tạo có `auto: true`, mục người dùng sửa được giữ khi tạo lại |
+| Gợi ý trực tuyến | `lib/planner/discover.ts` (+ test) | Nominatim, Overpass (OSM), Openverse, Wikimedia Commons; chỉ gửi tên thành phố và từ khoá |
+| Trang chi tiết (13 module) | `app/(app)/<module>/page.tsx` | dashboard, timeline, budget, guests, vendors, venues, concept, wedding-day, travel, risks, invitation, post-wedding, settings |
+| Khung giao diện | `app/(app)/layout.tsx`, `components/planner/nav.tsx`, `setup-gate.tsx`, `setup-wizard.tsx`, `ui.tsx` | Sidebar trên desktop, thanh dưới trên mobile; chưa có hồ sơ thì chuyển về `/plan` |
 | Kiểu dữ liệu | `lib/planner/types.ts` | `PlannerData` version 1: một object JSON chứa toàn bộ kế hoạch |
 | Kiến thức nghề | `lib/planner/templates.ts` | Checklist 27 việc, tỷ lệ ngân sách, nghi lễ VN/JP, kịch bản ngày cưới, rủi ro mẫu |
 | Logic thuần | `lib/planner/logic.ts` (+ `logic.test.ts`) | Ngày/đếm ngược theo múi giờ, tiền VND/JPY với tỷ giá có ngày, đường găng, RSVP, điểm địa điểm, rủi ro |
@@ -31,7 +34,7 @@ flowchart LR
 
 - Tiền là số nguyên kèm mã tiền tệ. Chỉ quy đổi khi có tỷ giá do người dùng nhập, có ghi ngày.
 - Không bao giờ âm thầm ghi đè file Drive đã bị sửa ở thiết bị khác: dừng lại và hỏi người dùng giữ bản nào.
-- Không analytics, không tracker. Mọi dữ liệu chỉ đi tới file Drive của người dùng.
+- Không analytics, không tracker. Dữ liệu kế hoạch chỉ đi tới file Drive của người dùng. Gợi ý trực tuyến (có thể tắt) chỉ gửi tên thành phố, toạ độ và từ khoá phong cách (ADR 0003).
 
 ## Build & triển khai
 
