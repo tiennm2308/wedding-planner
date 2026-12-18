@@ -36,7 +36,11 @@ describe("money", () => {
       item({ estimate: 500, contract: 600, payments: [{ id: "p", label: "cọc", amount: 200, dueDate: "", paidDate: "2099-01-01" }, { id: "q", label: "cuối", amount: 400, dueDate: "", paidDate: null }] }),
       item({ id: "c", currency: "VND", estimate: 1000 }),
     ], profile());
-    expect(s).toMatchObject({ committed: 600, paid: 200, outstanding: 400, unconverted: 1, total: 1_000_000, remaining: 999_400 });
+    expect(s).toMatchObject({ committed: 600, paid: 200, outstanding: 400, unconverted: 1, total: 1_000_000, remaining: 999_400, budgetSet: true, signed: 600, signedCount: 1 });
+  });
+  it("treats a zero total as 'no budget set' instead of reporting everything as over budget", () => {
+    const s = budgetSummary([item({ estimate: 500 })], profile({ budgetTotal: 0 }));
+    expect(s).toMatchObject({ budgetSet: false, total: null, remaining: null, committed: 500, signed: 0, signedCount: 0 });
   });
 });
 

@@ -38,7 +38,7 @@ export const NAV = [
 ];
 
 const MOBILE = ["/plan", "/timeline", "/budget", "/guests"];
-const SHORT: Record<string, string> = { "/plan": "Kế hoạch", "/timeline": "Việc cần làm", "/budget": "Ngân sách", "/guests": "Khách mời" };
+const SHORT: Record<string, string> = { "/plan": "Kế hoạch", "/timeline": "Việc", "/budget": "Ngân sách", "/guests": "Khách mời" };
 
 export function Sidebar() {
   const path = usePathname();
@@ -51,7 +51,7 @@ export function Sidebar() {
       <nav className="flex-1 space-y-4 overflow-y-auto">
         {NAV.map((g) => (
           <div key={g.group || "x"}>
-            {g.group && <div className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.group}</div>}
+            {g.group && <div className="mb-1 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{g.group}</div>}
             {g.items.map((it) => {
               const active = path === it.href;
               const Icon = it.icon;
@@ -91,11 +91,11 @@ export function MobileNav() {
       )}
       <nav className="fixed inset-x-0 bottom-0 z-50 flex border-t bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {all.filter((i) => MOBILE.includes(i.href)).map((it) => { const Icon = it.icon; return (
-          <Link key={it.href} href={it.href} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${path === it.href ? "text-primary" : "text-muted-foreground"}`}>
+          <Link key={it.href} href={it.href} className={`flex flex-1 flex-col items-center gap-0.5 whitespace-nowrap py-2 text-xs ${path === it.href ? "text-primary" : "text-muted-foreground"}`}>
             <Icon size={20} /> {SHORT[it.href] ?? it.label}
           </Link>
         ); })}
-        <button onClick={() => setOpen(!open)} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${open ? "text-primary" : "text-muted-foreground"}`}>
+        <button onClick={() => setOpen(!open)} className={`flex flex-1 flex-col items-center gap-0.5 whitespace-nowrap py-2 text-xs ${open ? "text-primary" : "text-muted-foreground"}`}>
           <MoreHorizontal size={20} /> Thêm
         </button>
       </nav>

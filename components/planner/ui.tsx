@@ -80,7 +80,7 @@ export function Field({ label, children, hint, className = "" }: { label: string
     <label className={`block ${className}`}>
       <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] text-muted-foreground">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>}
     </label>
   );
 }
@@ -122,7 +122,7 @@ export function ConfirmButton({ onConfirm, children, message = "Xoá mục này?
   return <button type="button" className={className} onClick={() => { if (window.confirm(message)) onConfirm(); }}>{children}</button>;
 }
 
-export function NumberInput({ value, onChange, className = "input-soft", min = 0, step = 1, placeholder }: { value: number; onChange: (n: number) => void; className?: string; min?: number; step?: number; placeholder?: string }) {
-  return <input type="number" inputMode="numeric" className={className} value={Number.isFinite(value) && value !== 0 ? value : ""} min={min} step={step}
+export function NumberInput({ value, onChange, className = "input-soft", min = 0, step = 1, placeholder, label }: { value: number; onChange: (n: number) => void; className?: string; min?: number; step?: number; placeholder?: string; label?: string }) {
+  return <input type="number" inputMode="numeric" aria-label={label} className={className} value={Number.isFinite(value) && value !== 0 ? value : ""} min={min} step={step}
     placeholder={placeholder ?? "0"} onChange={(e) => onChange(e.target.value === "" ? 0 : Math.round(Number(e.target.value)))} />;
 }

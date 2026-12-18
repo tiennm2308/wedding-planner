@@ -44,11 +44,11 @@ export default function TimelinePage() {
       <div className="mb-5 grid gap-3 sm:grid-cols-4">
         <div className="card-soft p-4 sm:col-span-2"><div className="mb-1 flex justify-between text-sm"><span>Hoàn thành</span><b>{stats.percent}%</b></div><Bar value={stats.percent} />
           <div className="mt-2 text-xs text-muted-foreground">{stats.done}/{stats.total} việc · {stats.overdue.length} quá hạn · {crit.size} việc trên đường găng</div></div>
-        <select className="input-soft self-center" value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}>
+        <select aria-label="Lọc theo trạng thái" className="input-soft self-center" value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}>
           <option value="open">Chưa xong</option><option value="all">Tất cả</option><option value="todo">Chưa làm</option><option value="doing">Đang làm</option><option value="done">Đã xong</option></select>
-        <select className="input-soft self-center" value={filter.category} onChange={(e) => setFilter({ ...filter, category: e.target.value })}>
+        <select aria-label="Lọc theo hạng mục" className="input-soft self-center" value={filter.category} onChange={(e) => setFilter({ ...filter, category: e.target.value })}>
           <option value="">Mọi hạng mục</option>{TASK_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-        {owners.length > 0 && <select className="input-soft" value={filter.owner} onChange={(e) => setFilter({ ...filter, owner: e.target.value })}>
+        {owners.length > 0 && <select aria-label="Lọc theo người phụ trách" className="input-soft" value={filter.owner} onChange={(e) => setFilter({ ...filter, owner: e.target.value })}>
           <option value="">Mọi người phụ trách</option>{owners.map((o) => <option key={o}>{o}</option>)}</select>}
       </div>
 
@@ -64,7 +64,7 @@ export default function TimelinePage() {
                 <span className={`absolute left-[7px] top-1.5 h-[17px] w-[17px] rounded-full border-4 border-background ${done === all.length && all.length ? "bg-emerald-600" : "bg-primary"}`} />
                 <div className="mb-2 flex items-center gap-3"><h2 className="font-display text-xl font-semibold">{ph.label}</h2>
                   <span className="text-xs text-muted-foreground">{done}/{all.length}</span>
-                  <button onClick={() => add(ph.key)} className="ml-auto text-xs text-primary">+ thêm</button></div>
+                  <button onClick={() => add(ph.key)} className="ml-auto rounded-lg px-2 py-1 text-xs text-primary hover:bg-primary/5">+ thêm</button></div>
                 <div className="space-y-2">
                   {items.map((t) => <TaskRow key={t.id} t={t} all={d.tasks} today={today} critical={crit.has(t.id)} open={openId === t.id} onToggle={() => setOpenId(openId === t.id ? null : t.id)} />)}
                   {!items.length && <p className="text-xs text-muted-foreground">Không có việc phù hợp bộ lọc.</p>}
@@ -92,14 +92,14 @@ function TaskRow({ t, all, today, critical, open, onToggle }: { t: TimelineTask;
         <button onClick={onToggle} className="min-w-0 flex-1 text-left">
           <div className={`truncate text-sm font-medium ${t.status === "done" ? "text-muted-foreground line-through" : ""}`}>
             {t.milestone && <Flag size={13} className="mr-1 inline text-accent" />}{t.title}</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span>{t.category}</span>{t.owner && <span>· {t.owner}</span>}
             {blockers.length > 0 && <span className="flex items-center gap-0.5 text-amber-700"><Link2 size={11} /> chờ {blockers.length} việc</span>}
             {critical && <Chip tone="gold">đường găng</Chip>}
           </div>
         </button>
         <div className="shrink-0 text-right text-xs">
-          <div className={late ? "font-semibold text-red-700" : ""}>{fmtDate(t.dueDate, { day: "2-digit", month: "2-digit", year: "2-digit" })}</div>
+          <div className={late ? "font-semibold text-red-700" : ""}>{fmtDate(t.dueDate)}</div>
           <div className="text-muted-foreground">{t.status === "done" ? STATUS.done.label : late ? `trễ ${-dd} ngày` : `còn ${dd} ngày`}</div>
         </div>
       </div>
@@ -148,7 +148,7 @@ function Gantt({ tasks, crit, today, wedding }: { tasks: TimelineTask[]; crit: S
   const span = Math.max(1, max - min), pos = (x: number) => `${((x - min) / span) * 100}%`;
   return (
     <Card>
-      <div className="relative mb-2 ml-[38%] h-5 text-[10px] text-muted-foreground">
+      <div className="relative mb-2 ml-[38%] h-5 text-xs text-muted-foreground">
         <span className="absolute -translate-x-1/2" style={{ left: pos(0) }}>Hôm nay</span>
         <span className="absolute -translate-x-1/2 font-semibold text-primary" style={{ left: pos(daysBetween(today, wedding)) }}>💍 Cưới</span>
       </div>
@@ -164,7 +164,7 @@ function Gantt({ tasks, crit, today, wedding }: { tasks: TimelineTask[]; crit: S
           </div>
         ); })}
       </div>
-      <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-muted-foreground"><span>■ <span className="text-accent">đường găng</span></span><span>■ <span className="text-red-600">quá hạn</span></span><span>■ <span className="text-emerald-600">xong</span></span></div>
+      <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground"><span>■ <span className="text-accent">đường găng</span></span><span>■ <span className="text-red-600">quá hạn</span></span><span>■ <span className="text-emerald-600">xong</span></span></div>
     </Card>
   );
 }

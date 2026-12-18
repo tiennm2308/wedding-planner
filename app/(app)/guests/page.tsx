@@ -56,18 +56,18 @@ function GuestList() {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2" title="Danh sách" action={<button className="btn-primary" onClick={() => { const g = newGuest("Khách mới"); upsert("guests", g); setOpen(g.id); }}><UserPlus size={15} /> Thêm</button>}>
         <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-          <div className="relative"><Search size={15} className="absolute left-3 top-2.5 text-muted-foreground" /><input className="input-soft pl-8" placeholder="Tìm tên…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <select className="input-soft" value={side} onChange={(e) => setSide(e.target.value)}><option value="">Mọi bên</option>{Object.entries(SIDE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <select className="input-soft" value={rsvp} onChange={(e) => setRsvp(e.target.value)}><option value="">Mọi RSVP</option>{Object.entries(RSVP).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
+          <div className="relative"><Search size={15} className="absolute left-3 top-2.5 text-muted-foreground" /><input aria-label="Tìm khách theo tên" type="search" className="input-soft pl-8" placeholder="Tìm tên…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <select aria-label="Lọc theo bên" className="input-soft" value={side} onChange={(e) => setSide(e.target.value)}><option value="">Mọi bên</option>{Object.entries(SIDE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select aria-label="Lọc theo RSVP" className="input-soft" value={rsvp} onChange={(e) => setRsvp(e.target.value)}><option value="">Mọi RSVP</option>{Object.entries(RSVP).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
         </div>
         {shown.length ? <div className="divide-y">{shown.map((g) => (
           <div key={g.id} className="py-2.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <button onClick={() => setOpen(open === g.id ? null : g.id)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{(g.name || "?").trim().charAt(0).toUpperCase()}</button>
               <button onClick={() => setOpen(open === g.id ? null : g.id)} className="min-w-[9rem] flex-1 text-left"><div className="truncate text-sm font-medium">{g.name || "(chưa có tên)"} {g.partySize > 1 && <span className="text-muted-foreground">+{g.partySize - 1}</span>}</div>
-                <div className="text-[11px] text-muted-foreground">{SIDE[g.side]} · {g.group} · {g.country === "VN" ? "🇻🇳" : "🇯🇵"}{g.tableId ? ` · ${d.tables.find((t) => t.id === g.tableId)?.name ?? ""}` : ""}{g.dietary ? ` · ${g.dietary}` : ""}</div></button>
+                <div className="text-xs text-muted-foreground">{SIDE[g.side]} · {g.group} · {g.country === "VN" ? "🇻🇳" : "🇯🇵"}{g.tableId ? ` · ${d.tables.find((t) => t.id === g.tableId)?.name ?? ""}` : ""}{g.dietary ? ` · ${g.dietary}` : ""}</div></button>
               <div className="ml-12 flex shrink-0 gap-1 sm:ml-0">{(Object.keys(RSVP) as Guest["rsvp"][]).map((k) => (
-                <button key={k} onClick={() => patch("guests", g.id, { rsvp: k })} className={`rounded-lg px-2 py-1 text-[11px] ${g.rsvp === k ? (k === "yes" ? "bg-emerald-600 text-white" : k === "no" ? "bg-red-600 text-white" : "bg-muted-foreground text-white") : "bg-muted"}`}>{RSVP[k].label}</button>))}</div>
+                <button key={k} onClick={() => patch("guests", g.id, { rsvp: k })} className={`rounded-lg px-2 py-1 text-xs ${g.rsvp === k ? (k === "yes" ? "bg-emerald-600 text-white" : k === "no" ? "bg-red-600 text-white" : "bg-muted-foreground text-white") : "bg-muted"}`}>{RSVP[k].label}</button>))}</div>
             </div>
             {open === g.id && <GuestEditor g={g} />}
           </div>))}</div>
@@ -76,7 +76,7 @@ function GuestList() {
       <div className="space-y-4">
         <Card title="Thêm nhanh nhiều khách">
           <p className="mb-2 text-xs text-muted-foreground">Mỗi dòng: <code>Tên, nhà gái/nhà trai, VN/JP, số người</code></p>
-          <textarea className="input-soft min-h-[140px] font-mono text-xs" value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={"Gia đình chú Ba, nhà trai, VN, 4\nTanaka-san, nhà gái, JP, 2"} />
+          <textarea aria-label="Dán danh sách khách, mỗi dòng một khách" className="input-soft min-h-[140px] font-mono text-xs" value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={"Gia đình chú Ba, nhà trai, VN, 4\nTanaka-san, nhà gái, JP, 2"} />
           <button className="btn-primary mt-2 w-full" disabled={!bulk.trim()} onClick={addBulk}><Plus size={15} /> Thêm {bulk.split("\n").filter((l) => l.trim()).length || ""} khách</button>
         </Card>
         <Card title="Mẹo từ kinh nghiệm">
@@ -153,7 +153,7 @@ function Seating() {
                 <ul className="mt-2 space-y-0.5 text-xs">{guests.map((g) => (
                   <li key={g.id} className="flex justify-between"><span className="truncate">{g.name}{g.partySize > 1 ? ` (+${g.partySize - 1})` : ""}</span>
                     <button className="text-muted-foreground hover:text-red-700" onClick={(e) => { e.stopPropagation(); patch("guests", g.id, { tableId: null }); }}>bỏ</button></li>))}</ul>
-                <div className="mt-2 flex justify-between text-[11px] text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+                <div className="mt-2 flex justify-between text-xs text-muted-foreground" onClick={(e) => e.stopPropagation()}>
                   <span>Sức chứa <input type="number" className="w-10 rounded border bg-white px-1" value={table.capacity} onChange={(e) => patch("tables", table.id, { capacity: Math.max(1, +e.target.value || 1) })} /></span>
                   <ConfirmButton onConfirm={() => { update((x) => ({ ...x, guests: x.guests.map((g) => (g.tableId === table.id ? { ...g, tableId: null } : g)) })); remove("tables", table.id); }}>xoá bàn</ConfirmButton>
                 </div>

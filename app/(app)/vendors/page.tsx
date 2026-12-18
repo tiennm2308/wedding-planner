@@ -34,18 +34,18 @@ export default function VendorsPage() {
   return (
     <div>
       <PageHeader eyebrow="Con người" title="Nhà cung cấp" desc="Theo dõi từ lúc tìm hiểu đến khi thanh toán xong. Liên kết với Ngân sách để thấy đặt cọc và công nợ."
-        actions={<><select className="input-soft w-auto" value={type} onChange={(e) => setType(e.target.value)}><option value="">Mọi loại</option>{VENDOR_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+        actions={<><select aria-label="Lọc theo loại nhà cung cấp" className="input-soft w-auto" value={type} onChange={(e) => setType(e.target.value)}><option value="">Mọi loại</option>{VENDOR_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
           <button className="btn-primary" onClick={add}><Plus size={16} /> Thêm</button></>} />
       {d.vendors.length ? (
         <div className="-mx-4 overflow-x-auto px-4 pb-2"><div className="grid min-w-[900px] grid-cols-5 gap-3">
           {COLS.map((c) => { const items = list.filter((v) => v.status === c.key); return (
             <div key={c.key} className="rounded-2xl bg-secondary/50 p-2">
               <div className="mb-2 px-1"><div className="flex items-center justify-between text-sm font-semibold"><span>{c.label}</span><span className="text-xs text-muted-foreground">{items.length}</span></div>
-                <div className="text-[11px] text-muted-foreground">{c.hint}</div></div>
+                <div className="text-xs text-muted-foreground">{c.hint}</div></div>
               <div className="space-y-2">{items.map((v) => (
                 <div key={v.id} className={`card-soft p-3 ${open === v.id ? "ring-2 ring-primary" : ""}`}>
                   <button className="w-full text-left" onClick={() => setOpen(open === v.id ? null : v.id)}>
-                    <div className="text-[11px] uppercase tracking-wide text-accent">{v.type}</div>
+                    <div className="text-xs uppercase tracking-wide text-accent">{v.type}</div>
                     <div className="truncate text-sm font-semibold">{v.name}</div>
                     {v.quote > 0 && <div className="text-xs text-muted-foreground">{fmtMoney(v.quote, v.currency, true)}</div>}
                     {v.rating > 0 && <div className="text-xs text-amber-500">{"★".repeat(v.rating)}</div>}

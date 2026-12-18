@@ -36,9 +36,9 @@ export default function SettingsPage() {
           <div className="space-y-3">{p.ceremonies.map((c) => (
             <div key={c.id} className="rounded-xl border bg-white p-3">
               <div className="mb-2 text-sm font-semibold">{c.country === "VN" ? "🇻🇳" : "🇯🇵"} {c.name}</div>
-              <div className="grid grid-cols-3 gap-2"><input type="date" className="input-soft py-1 text-xs" value={c.date} onChange={(e) => setC(c.id, { date: e.target.value })} />
-                <input type="time" className="input-soft py-1 text-xs" value={c.time} onChange={(e) => setC(c.id, { time: e.target.value })} />
-                <input className="input-soft py-1 text-xs" value={c.location} onChange={(e) => setC(c.id, { location: e.target.value })} placeholder="Địa điểm" /></div>
+              <div className="grid grid-cols-3 gap-2"><input type="date" aria-label={`Ngày ${c.name}`} className="input-soft py-1 text-xs" value={c.date} onChange={(e) => setC(c.id, { date: e.target.value })} />
+                <input type="time" aria-label={`Giờ ${c.name}`} className="input-soft py-1 text-xs" value={c.time} onChange={(e) => setC(c.id, { time: e.target.value })} />
+                <input aria-label="Địa điểm" className="input-soft py-1 text-xs" value={c.location} onChange={(e) => setC(c.id, { location: e.target.value })} placeholder="Địa điểm" /></div>
             </div>))}</div>
         </Card>}
         <Card title="Tài khoản & bản lưu" className="lg:col-span-2"><AccountCard /></Card>

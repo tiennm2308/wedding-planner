@@ -75,11 +75,11 @@ function LoginScreen() {
             {s.message && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{s.message}</p>}
           </div>
 
-          <div className="my-8 flex items-center gap-3 text-[11px] uppercase tracking-wider text-muted-foreground"><span className="h-px flex-1 bg-border" />hoặc<span className="h-px flex-1 bg-border" /></div>
+          <div className="my-8 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground"><span className="h-px flex-1 bg-border" />hoặc<span className="h-px flex-1 bg-border" /></div>
           <button onClick={continueAsGuest} className="btn-ghost w-full"><Sparkles size={15} /> Dùng thử không cần tài khoản</button>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">Bản dùng thử chỉ giữ trên trình duyệt này.</p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">Bản dùng thử chỉ giữ trên trình duyệt này.</p>
 
-          <div className="mt-10 flex gap-2 rounded-2xl bg-secondary/60 p-3 text-[11px] leading-relaxed text-muted-foreground">
+          <div className="mt-10 flex gap-2 rounded-2xl bg-secondary/60 p-3 text-xs leading-relaxed text-muted-foreground">
             <ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700" />
             <span>Ứng dụng chỉ xin quyền với vùng lưu riêng của chính nó — không đọc email, ảnh hay tài liệu khác của bạn. Bản lưu không xuất hiện trong thư mục của bạn và không thể chia sẻ ra ngoài.</span>
           </div>
@@ -101,7 +101,7 @@ export function SaveButton() {
   const needs = s.save === "dirty" || s.save === "error";
   return (
     <div className="flex items-center gap-2">
-      <span className={`hidden text-[11px] md:inline ${s.save === "error" ? "text-red-700" : "text-muted-foreground"}`} title={s.message}>
+      <span className={`hidden text-xs md:inline ${s.save === "error" ? "text-red-700" : "text-muted-foreground"}`} title={s.message}>
         {s.save === "error" ? "Chưa lưu được" : s.save === "dirty" ? "Có thay đổi chưa lưu" : s.savedAt ? `Đã lưu ${time(s.savedAt)}` : ""}
       </span>
       <button disabled={saving || s.save === "conflict"} onClick={(e) => void save(e.nativeEvent)}
@@ -130,7 +130,7 @@ export function AccountMenu() {
   };
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} className="flex h-9 items-center gap-2 rounded-full border bg-white/80 pl-1 pr-2 text-xs hover:border-primary/40" aria-expanded={open}>
+      <button onClick={() => setOpen(!open)} className="flex h-9 items-center gap-2 rounded-full border bg-white/80 pl-1 pr-2 text-xs hover:border-primary/40" aria-expanded={open} aria-haspopup="menu" aria-label="Tài khoản và bản lưu">
         {acc?.picture
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={acc.picture} alt="" referrerPolicy="no-referrer" className="size-7 rounded-full" />

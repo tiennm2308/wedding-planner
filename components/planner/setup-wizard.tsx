@@ -48,7 +48,7 @@ export function SetupWizard({ onDone }: { onDone?: () => void }) {
         {STEPS.map((s, i) => (
           <li key={s} className="flex flex-1 flex-col items-center gap-1 text-center">
             <span className={`grid h-8 w-8 place-items-center rounded-full text-sm font-semibold transition ${i <= step ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
-            <span className={`hidden text-[11px] sm:block ${i === step ? "font-semibold" : "text-muted-foreground"}`}>{s}</span>
+            <span className={`hidden text-xs sm:block ${i === step ? "font-semibold" : "text-muted-foreground"}`}>{s}</span>
           </li>
         ))}
       </ol>

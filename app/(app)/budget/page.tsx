@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { Bar, Card, Chip, CHART_COLORS, ConfirmButton, Donut, Field, NumberInput, PageHeader, Stat } from "@/components/planner/ui";
@@ -31,11 +32,12 @@ export default function BudgetPage() {
           <button className="btn-primary" onClick={() => addItem()}><Plus size={16} /> Hạng mục</button></>} />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Ngân sách" value={s.total !== null ? fmtMoney(s.total, s.currency, true) : "–"} hint={s.total === null ? "Cần tỷ giá để quy đổi" : `${fmtMoney(p.budgetTotal, p.budgetCurrency, true)} gốc`} />
-        <Stat label="Đã cam kết" value={fmtMoney(s.committed, s.currency, true)} hint={`Dự toán ${fmtMoney(s.estimate, s.currency, true)}`} />
-        <Stat label="Đã trả" value={fmtMoney(s.paid, s.currency, true)} tone="good" hint={s.committed ? `${Math.round((100 * s.paid) / s.committed)}% đã cam kết` : undefined} />
+        <Stat label="Ngân sách" value={!s.budgetSet ? "Chưa đặt" : s.total !== null ? fmtMoney(s.total, s.currency, true) : "–"}
+          hint={!s.budgetSet ? <Link href="/settings" className="underline">Đặt tổng ngân sách ở Cài đặt</Link> : s.total === null ? "Cần tỷ giá để quy đổi" : `${fmtMoney(p.budgetTotal, p.budgetCurrency, true)} gốc`} />
+        <Stat label="Dự kiến chi" value={fmtMoney(s.committed, s.currency, true)} hint={`Đã ký ${s.signedCount} hợp đồng · ${fmtMoney(s.signed, s.currency, true)}`} />
+        <Stat label="Đã trả" value={fmtMoney(s.paid, s.currency, true)} tone="good" hint={s.committed ? `${Math.round((100 * s.paid) / s.committed)}% dự kiến chi` : undefined} />
         <Stat label={s.remaining !== null && s.remaining < 0 ? "Vượt ngân sách" : "Còn lại"} value={s.remaining !== null ? fmtMoney(Math.abs(s.remaining), s.currency, true) : "–"}
-          tone={s.remaining !== null && s.remaining < 0 ? "bad" : "default"} hint={`Công nợ ${fmtMoney(s.outstanding, s.currency, true)}`} />
+          tone={s.remaining !== null && s.remaining < 0 ? "bad" : "default"} hint={`Còn phải trả ${fmtMoney(s.outstanding, s.currency, true)}`} />
       </div>
 
       <FxCard />
@@ -43,16 +45,16 @@ export default function BudgetPage() {
       <div className="mb-5 grid gap-4 lg:grid-cols-5">
         <Card title="Phân bổ" className="lg:col-span-2">
           <div className="flex justify-center"><Donut size={190} parts={catRows.map((r) => ({ label: r.c, value: r.v.committed, color: r.color }))}
-            center={<><div className="text-[11px] text-muted-foreground">đã cam kết</div><div className="font-display text-xl font-semibold">{fmtMoney(s.committed, s.currency, true)}</div></>} /></div>
+            center={<><div className="text-xs text-muted-foreground">dự kiến chi</div><div className="font-display text-xl font-semibold">{fmtMoney(s.committed, s.currency, true)}</div></>} /></div>
         </Card>
         <Card title="Theo hạng mục" className="lg:col-span-3">
           <div className="space-y-3">
             {catRows.map((r) => { const over = r.v.estimate > 0 && r.v.committed > r.v.estimate; return (
               <div key={r.c} className="text-sm">
                 <div className="mb-1 flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: r.color }} /><span className="flex-1">{r.c}</span>
-                  {s.total && r.guide !== null && <span className="text-[11px] text-muted-foreground">gợi ý {Math.round(r.guide * 100)}% · đang {Math.round((100 * r.v.committed) / s.total)}%</span>}</div>
+                  {s.total && r.guide !== null && <span className="text-xs text-muted-foreground">gợi ý {Math.round(r.guide * 100)}% · đang {Math.round((100 * r.v.committed) / s.total)}%</span>}</div>
                 <Bar value={r.v.paid} max={Math.max(r.v.estimate, r.v.committed)} tone={over ? "bad" : "good"} />
-                <div className="mt-0.5 flex justify-between text-[11px] text-muted-foreground"><span>đã trả {disp(r.v.paid)}</span><span className={over ? "text-red-700" : ""}>{disp(r.v.committed)} / dự toán {disp(r.v.estimate)}</span></div>
+                <div className="mt-0.5 flex justify-between text-xs text-muted-foreground"><span>đã trả {disp(r.v.paid)}</span><span className={over ? "text-red-700" : ""}>{disp(r.v.committed)} / dự toán {disp(r.v.estimate)}</span></div>
               </div>
             ); })}
           </div>
@@ -97,11 +99,11 @@ function ItemRow({ b, open, onToggle, cats }: { b: BudgetItem; open: boolean; on
     <div className="py-3">
       <button onClick={onToggle} className="flex w-full items-center gap-3 text-left">
         <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{b.name}</div>
-          <div className="truncate text-[11px] text-muted-foreground">{b.category !== b.name ? b.category : ""}{vendor ? ` · ${vendor.name}` : ""}{b.contract > 0 ? " · đã có hợp đồng" : ""}</div></div>
+          <div className="truncate text-xs text-muted-foreground">{b.category !== b.name ? b.category : ""}{vendor ? ` · ${vendor.name}` : ""}{b.contract > 0 ? " · đã có hợp đồng" : ""}</div></div>
         <div className="hidden w-28 shrink-0 sm:block sm:w-40"><Bar value={paid} max={committed} tone={out === 0 && committed > 0 ? "good" : "primary"} /></div>
         <div className="w-28 shrink-0 text-right text-sm tabular-nums">{fmtMoney(committed, b.currency, true)}
-          {shown !== null && b.currency !== d.profile!.displayCurrency && <div className="text-[10px] text-muted-foreground">≈ {fmtMoney(shown, d.profile!.displayCurrency, true)}</div>}
-          {out > 0 && <div className="text-[10px] text-amber-700">nợ {fmtMoney(out, b.currency, true)}</div>}</div>
+          {shown !== null && b.currency !== d.profile!.displayCurrency && <div className="text-xs text-muted-foreground">≈ {fmtMoney(shown, d.profile!.displayCurrency, true)}</div>}
+          {out > 0 && <div className="text-xs text-amber-700">nợ {fmtMoney(out, b.currency, true)}</div>}</div>
       </button>
       {open && (
         <div className="mt-3 grid gap-3 rounded-2xl bg-secondary/40 p-4 sm:grid-cols-4">

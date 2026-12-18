@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 — UX & accessibility audit
+- Budget: a blank total is "not set" (no false "over budget"); "Đã cam kết" → "Dự kiến chi" with signed-contract count.
+- Full dates in Timeline; per-page tab titles; dashboard legend and task titles no longer truncated.
+- Accessible names for all form controls and icon buttons; 12 px minimum text; larger checkboxes and delete buttons.
+- Plan form and mobile header/nav polish. Details: `docs/audit-2026-12-18.md`. Tests: 43.
+
 ## 2026-12-18 — Login & private save
 - Sign-in screen (Google) before the app; "try without an account" keeps data in the browser only.
 - After sign-in the personal save opens automatically; unsaved work based on the latest save is kept.

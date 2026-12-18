@@ -95,3 +95,9 @@
 .title-sparkle { position: relative; }
 .title-sparkle::after { content: "✦"; position: absolute; top: -.35em; right: -.9em; font-size: .55em; color: hsl(38 60% 58%); animation: twinkle 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .logo-mark *, .title-sparkle::after { animation: none !important } }
+
+/* Larger, on-brand checkboxes: easier to hit on phones (audit 2026-12-18). */
+input[type="checkbox"] { width: 1.125rem; height: 1.125rem; accent-color: hsl(var(--primary)); cursor: pointer; flex: none; }
+/* Icon-only delete buttons: 28px+ hit area without changing the layout. */
+button[aria-label="Xoá"] { padding: 0.375rem; margin: -0.375rem; border-radius: 0.5rem; }
+button[aria-label="Xoá"]:hover { background: hsl(0 80% 96%); }

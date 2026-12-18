@@ -63,10 +63,10 @@ export function PlanBuilder() {
             <h1 className="title-sparkle inline-block font-display text-2xl font-semibold shimmer-gold sm:text-3xl">Kế hoạch cưới trọn gói</h1>
             <p className="text-sm text-muted-foreground">Trả lời vài câu, app tự lên lộ trình, tìm nhà cung cấp, ước tính chi phí và gợi ý ảnh mẫu.</p>
           </div>
-          {!editing && data.brief && <>
-            <Link className="btn-primary" href="/print" target="_blank"><FileDown size={15} /> Xuất PDF</Link>
-            <button className="btn-ghost" onClick={() => setEditing(true)}><Pencil size={15} /> Sửa thông tin</button>
-          </>}
+          {!editing && data.brief && <div className="flex w-full gap-2 sm:w-auto">
+            <Link className="btn-primary flex-1 justify-center sm:flex-none" href="/print" target="_blank"><FileDown size={15} /> Xuất PDF</Link>
+            <button className="btn-ghost flex-1 justify-center sm:flex-none" onClick={() => setEditing(true)}><Pencil size={15} /> Sửa thông tin</button>
+          </div>}
         </div>
         {data.profile && !data.brief && (
           <div className="border-b bg-amber-50 px-5 py-3 text-sm text-amber-900">
@@ -135,7 +135,8 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
     <div className="flex rounded-xl border bg-white/70 p-1">
       {options.map((o) => (
         <button key={o.v} type="button" onClick={() => onChange(o.v)}
-          className={`flex-1 rounded-lg px-2 py-1.5 text-sm transition ${value === o.v ? "bg-primary text-primary-foreground shadow-sm" : "hover:bg-secondary"}`}>{o.l}</button>
+          aria-pressed={value === o.v}
+          className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm transition ${value === o.v ? "bg-primary text-primary-foreground shadow-sm" : "hover:bg-secondary"}`}>{o.l}</button>
       ))}
     </div>
   );
@@ -189,7 +190,7 @@ function BriefForm({ b, setB, online, setOnline, problems, busy, hasPlan, onRun 
         <Field label="Khách nhà gái"><NumberInput value={b.guestsBride} onChange={(n) => set("guestsBride", n)} /></Field>
         <Field label="Khách nhà trai"><NumberInput value={b.guestsGroom} onChange={(n) => set("guestsGroom", n)} /></Field>
         <Field label="Khách phía Nhật"><NumberInput value={b.guestsFromJP} onChange={(n) => set("guestsFromJP", n)} /></Field>
-        <Field label="Ngân sách tổng (không bắt buộc)"><NumberInput value={b.budget} onChange={(n) => set("budget", n)} placeholder="Để trống = theo thị trường" /></Field>
+        <Field label="Ngân sách tổng (không bắt buộc)"><NumberInput value={b.budget} onChange={(n) => set("budget", n)} placeholder="Theo giá thị trường" /></Field>
         <Field label="Tiền tệ">
           <Seg value={b.currency} onChange={(v) => set("currency", v as Currency)} options={[{ v: "VND", l: "VND" }, { v: "JPY", l: "JPY" }]} />
         </Field>
@@ -232,12 +233,12 @@ function BriefForm({ b, setB, online, setOnline, problems, busy, hasPlan, onRun 
           <input type="checkbox" className="mt-0.5" checked={online} onChange={(e) => setOnline(e.target.checked)} />
           <span>Tự tìm nhà cung cấp (OpenStreetMap) và ảnh mẫu (Openverse). Chỉ gửi tên thành phố và từ khoá phong cách, không gửi tên, ngày hay ngân sách.</span>
         </label>
-        {problems.length > 0 && <span className="text-xs text-amber-700">{problems[0]}</span>}
+        {problems.length > 0 && <span role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">{problems[0]}</span>}
         <button className="btn-primary px-6 py-3 text-base" disabled={busy || problems.length > 0} onClick={onRun}>
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />} {hasPlan ? "Cập nhật kế hoạch" : "Tạo kế hoạch trọn gói"}
         </button>
       </div>
-      {hasPlan && <p className="-mt-2 text-right text-[11px] text-muted-foreground">Mục bạn đã sửa hoặc đánh dấu sẽ được giữ nguyên.</p>}
+      {hasPlan && <p className="-mt-2 text-right text-xs text-muted-foreground">Mục bạn đã sửa hoặc đánh dấu sẽ được giữ nguyên.</p>}
     </div>
   );
 }
@@ -435,7 +436,7 @@ function RowGroup({ row, need, vendors, deadline, today, isOpen, onToggle, brief
         </td>
         <td className="text-right md:px-3 md:py-3">
           <div className="font-semibold tabular-nums">{fmtMoney(amount, row.currency, true)}</div>
-          <div className="text-[11px] text-muted-foreground">{BASIS[basis]}</div>
+          <div className="text-xs text-muted-foreground">{BASIS[basis]}</div>
         </td>
         <td className="hidden md:table-cell md:px-3 md:py-3">{deadline && <Chip tone={days <= 0 ? "bad" : days <= 30 ? "warn" : "default"}>{days <= 0 ? "Ngay bây giờ" : fmtDate(deadline)}</Chip>}</td>
         <td className="hidden pr-4 md:table-cell"><ChevronDown size={16} className={`transition ${isOpen ? "rotate-180" : ""}`} /></td>
@@ -486,7 +487,7 @@ function RowGroup({ row, need, vendors, deadline, today, isOpen, onToggle, brief
                     <Field label="Đã ký hợp đồng"><NumberInput value={row.contract} onChange={(n) => patch("budget", row.id, { contract: n })} placeholder="Chưa" /></Field>
                   </div>
                 )}
-                <p className="text-[11px] leading-relaxed text-muted-foreground">Giá từng nhà cung cấp là <b>ước tính theo phân khúc</b> (hạng sao, thương hiệu, vị trí, view), chưa phải báo giá. Sao vàng là hạng sao chính thức (khách sạn); đánh giá của khách xem qua link Google Maps.</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">Giá từng nhà cung cấp là <b>ước tính theo phân khúc</b> (hạng sao, thương hiệu, vị trí, view), chưa phải báo giá. Sao vàng là hạng sao chính thức (khách sạn); đánh giá của khách xem qua link Google Maps.</p>
               </div>
             </div>
             {venue && row.menu && need && <MenuPanel row={row} country={need.country} />}
@@ -552,7 +553,7 @@ function OptionRow({ v, rank, chosen, row, city }: { v: Vendor; rank: number; ch
       <div className="flex flex-col items-end gap-1.5">
         <div className="text-right">
           <div className="font-semibold tabular-nums">{price ? fmtMoney(price, v.currency, true) : "—"}</div>
-          <div className="text-[10px] text-muted-foreground">{v.quote > 0 ? "báo giá" : "ước tính"}</div>
+          <div className="text-xs text-muted-foreground">{v.quote > 0 ? "báo giá" : "ước tính"}</div>
         </div>
         <button className={chosen ? "btn-primary px-3 py-1 text-xs" : "btn-ghost px-3 py-1 text-xs"} onClick={choose}>{chosen ? "Đã chọn" : "Chọn"}</button>
       </div>
@@ -593,7 +594,7 @@ function MenuPanel({ row, country }: { row: BudgetItem; country: "VN" | "JP" }) 
                 <span className="font-medium">{c.label}</span>
                 <span className="text-sm font-semibold tabular-nums">{fmtMoney(on ? m.coursePrice : c.price, cur)}</span>
               </div>
-              <div className="text-[11px] text-muted-foreground">/ {c.per === "table" ? "bàn 10 người" : "khách"}</div>
+              <div className="text-xs text-muted-foreground">/ {c.per === "table" ? "bàn 10 người" : "khách"}</div>
               <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">{c.dishes.map((d) => <li key={d}>· {d}</li>)}</ul>
             </button>
           );
@@ -625,7 +626,7 @@ function MenuPanel({ row, country }: { row: BudgetItem; country: "VN" | "JP" }) 
         <dt className="text-muted-foreground">Phí phục vụ + thuế ({m.servicePct}%)</dt><dd className="text-right tabular-nums">{fmtMoney(t.fee, cur)}</dd>
         <dt className="font-semibold">Tổng tiệc</dt><dd className="text-right font-semibold tabular-nums">{fmtMoney(t.total, cur)}</dd>
       </dl>
-      <p className="mt-2 text-[11px] text-muted-foreground">{country === "VN" ? "Mức tiêu thụ mặc định: ~18 lon bia, 8 lon nước ngọt, 10 chai nước/bàn. Nhiều nhà hàng cho mang đồ uống ngoài (có thể tính phí mở chai): hỏi trước để tiết kiệm." : "飲み放題 tính theo đầu khách, thường 2,5–3 giờ. Trẻ em/khách không uống có thể chọn gói nước ngọt."}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{country === "VN" ? "Mức tiêu thụ mặc định: ~18 lon bia, 8 lon nước ngọt, 10 chai nước/bàn. Nhiều nhà hàng cho mang đồ uống ngoài (có thể tính phí mở chai): hỏi trước để tiết kiệm." : "飲み放題 tính theo đầu khách, thường 2,5–3 giờ. Trẻ em/khách không uống có thể chọn gói nước ngọt."}</p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:max-w-sm"><Field label="Đã ký hợp đồng (thay toàn bộ)"><NumberInput value={row.contract} onChange={(n) => patch("budget", row.id, { contract: n })} placeholder="Chưa" /></Field></div>
     </div>
   );
@@ -688,7 +689,7 @@ function PhotoIdeas({ data }: { data: PlannerData }) {
                             <img src={o.thumb} alt={o.title} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                             {on && <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground"><Check size={15} /></span>}
                           </button>
-                          <figcaption className="mt-1 truncate text-[10px] text-muted-foreground">
+                          <figcaption className="mt-1 truncate text-xs text-muted-foreground">
                             <a href={o.landing} target="_blank" rel="noopener noreferrer" className="hover:underline">{o.creator || o.title}</a> · {o.license}
                           </figcaption>
                         </figure>
@@ -699,7 +700,7 @@ function PhotoIdeas({ data }: { data: PlannerData }) {
               </div>
             );
           })}
-          <p className="text-[11px] text-muted-foreground">Ảnh từ Openverse (giấy phép Creative Commons), chỉ dùng làm cảm hứng; ghi nguồn khi chia sẻ.</p>
+          <p className="text-xs text-muted-foreground">Ảnh từ Openverse (giấy phép Creative Commons), chỉ dùng làm cảm hứng; ghi nguồn khi chia sẻ.</p>
         </div>
       )}
     </section>

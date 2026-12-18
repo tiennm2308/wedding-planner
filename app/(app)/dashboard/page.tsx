@@ -20,7 +20,7 @@ function Countdown({ date, tz }: { date: string; tz: string }) {
       {([["Ngày", c.days], ["Giờ", c.hours], ["Phút", c.minutes], ["Giây", c.seconds]] as const).map(([l, v]) => (
         <div key={l} className="min-w-[64px] rounded-2xl bg-white/15 px-3 py-2 text-center backdrop-blur sm:min-w-[84px]">
           <div className="font-display text-3xl font-semibold tabular-nums sm:text-5xl">{String(v).padStart(l === "Ngày" ? 1 : 2, "0")}</div>
-          <div className="text-[11px] uppercase tracking-widest opacity-80">{l}</div>
+          <div className="text-xs uppercase tracking-widest opacity-80">{l}</div>
         </div>
       ))}
     </div>
@@ -63,7 +63,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Tiến độ công việc" value={`${tl.done}/${tl.total}`} hint={tl.overdue.length ? `${tl.overdue.length} việc quá hạn` : "Không có việc quá hạn"} tone={tl.overdue.length ? "warn" : "good"} href="/timeline" />
-        <Stat label="Đã cam kết chi" value={fmtMoney(bs.committed, bs.currency, true)} hint={bs.total !== null ? `trên ${fmtMoney(bs.total, bs.currency, true)} ngân sách` : "Chưa đặt ngân sách"} tone={bs.remaining !== null && bs.remaining < 0 ? "bad" : "default"} href="/budget" />
+        <Stat label="Dự kiến chi" value={fmtMoney(bs.committed, bs.currency, true)} hint={bs.total !== null ? `trên ${fmtMoney(bs.total, bs.currency, true)} ngân sách · đã ký ${bs.signedCount} HĐ` : `Chưa đặt ngân sách · đã ký ${bs.signedCount} HĐ`} tone={bs.remaining !== null && bs.remaining < 0 ? "bad" : "default"} href="/budget" />
         <Stat label="Còn phải trả" value={fmtMoney(bs.outstanding, bs.currency, true)} hint={`Đã trả ${fmtMoney(bs.paid, bs.currency, true)}`} href="/budget" />
         <Stat label="Khách xác nhận" value={rs.yes} hint={`${rs.pending} chờ trả lời · mục tiêu ${p.guestTarget || "–"}`} href="/guests" />
       </div>
@@ -90,13 +90,13 @@ export default function Dashboard() {
 
         <Card title="Ngân sách" action={<Link href="/budget" className="text-xs text-primary">Chi tiết →</Link>}>
           {cats.length ? (
-            <div className="flex flex-col items-center gap-4 sm:flex-row lg:flex-col xl:flex-row">
+            <div className="flex flex-col items-center gap-4">
               <Donut size={150} parts={cats.map(([k, v], i) => ({ label: k, value: v.committed, color: CHART_COLORS[i % CHART_COLORS.length] }))}
-                center={<><div className="text-[11px] text-muted-foreground">đã cam kết</div><div className="font-display text-lg font-semibold">{fmtMoney(bs.committed, bs.currency, true)}</div></>} />
+                center={<><div className="text-xs text-muted-foreground">dự kiến chi</div><div className="font-display text-lg font-semibold">{fmtMoney(bs.committed, bs.currency, true)}</div></>} />
               <ul className="w-full min-w-0 flex-1 space-y-1 text-xs">
                 {cats.slice(0, 6).map(([k, v], i) => (
                   <li key={k} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />
-                    <span className="flex-1 truncate">{k}</span><span className="tabular-nums text-muted-foreground">{fmtMoney(v.committed, bs.currency, true)}</span></li>
+                    <span className="min-w-0 flex-1 leading-snug">{k}</span><span className="tabular-nums text-muted-foreground">{fmtMoney(v.committed, bs.currency, true)}</span></li>
                 ))}
               </ul>
             </div>
@@ -115,9 +115,9 @@ export default function Dashboard() {
               const dd = daysBetween(today, t.dueDate);
               return (
                 <li key={t.id} className="flex items-center gap-3 rounded-xl border bg-white/70 p-2.5">
-                  <div className="w-12 shrink-0 text-center"><div className="font-display text-xl font-semibold leading-none">{dd}</div><div className="text-[10px] text-muted-foreground">ngày</div></div>
-                  <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{t.milestone && <Flag size={12} className="mr-1 inline text-accent" />}{t.title}</div>
-                    <div className="text-[11px] text-muted-foreground">{t.category} · {fmtDate(t.dueDate)}</div></div>
+                  <div className="w-12 shrink-0 text-center"><div className="font-display text-xl font-semibold leading-none">{dd}</div><div className="text-xs text-muted-foreground">ngày</div></div>
+                  <div className="min-w-0 flex-1"><div className="line-clamp-2 text-sm font-medium leading-snug">{t.milestone && <Flag size={12} className="mr-1 inline text-accent" />}{t.title}</div>
+                    <div className="text-xs text-muted-foreground">{t.category} · {fmtDate(t.dueDate)}</div></div>
                 </li>
               );
             })}
@@ -133,7 +133,7 @@ export default function Dashboard() {
               {crit.map((id, i) => { const t = d.tasks.find((x) => x.id === id)!; return (
                 <span key={id} className="flex items-center gap-1.5">
                   <span className={`rounded-xl border px-2.5 py-1.5 text-xs ${t.dueDate < today ? "border-red-300 bg-red-50" : "bg-white"}`}>
-                    <b>{t.title}</b><span className="ml-1 text-muted-foreground">{fmtDate(t.dueDate, { day: "2-digit", month: "2-digit" })}</span>
+                    <b>{t.title}</b><span className="ml-1 text-muted-foreground">{fmtDate(t.dueDate)}</span>
                   </span>
                   {i < crit.length - 1 && <ArrowRight size={14} className="text-muted-foreground" />}
                 </span>

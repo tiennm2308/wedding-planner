@@ -71,7 +71,7 @@ export const outstandingOf = (b: BudgetItem) => Math.max(0, committedOf(b) - pai
 
 export function budgetSummary(items: BudgetItem[], profile: WeddingProfile | null) {
   const cur = profile?.displayCurrency ?? profile?.budgetCurrency ?? "VND";
-  let estimate = 0, committed = 0, paid = 0, outstanding = 0, unconverted = 0;
+  let estimate = 0, committed = 0, paid = 0, outstanding = 0, unconverted = 0, signed = 0, signedCount = 0;
   const byCategory: Record<string, { estimate: number; committed: number; paid: number }> = {};
   for (const b of items) {
     if (b.included === false) continue; // unticked on the plan page
@@ -79,11 +79,14 @@ export function budgetSummary(items: BudgetItem[], profile: WeddingProfile | nul
     const e = c(b.estimate), m = c(committedOf(b)), p = c(paidOf(b)), o = c(outstandingOf(b));
     if (e === null || m === null || p === null || o === null) { unconverted++; continue; }
     estimate += e; committed += m; paid += p; outstanding += o;
+    if (b.contract > 0) { signed += m; signedCount++; }
     const k = (byCategory[b.category] ??= { estimate: 0, committed: 0, paid: 0 });
     k.estimate += e; k.committed += m; k.paid += p;
   }
-  const total = profile ? convert(profile.budgetTotal, profile.budgetCurrency, cur, profile.fx) : null;
-  return { currency: cur, total, estimate, committed, paid, outstanding, unconverted, byCategory,
+  // A total of 0 means "not set" (the plan was priced from the market), not a zero budget.
+  const budgetSet = !!profile && profile.budgetTotal > 0;
+  const total = budgetSet ? convert(profile!.budgetTotal, profile!.budgetCurrency, cur, profile!.fx) : null;
+  return { currency: cur, total, budgetSet, estimate, committed, signed, signedCount, paid, outstanding, unconverted, byCategory,
     remaining: total === null ? null : total - committed };
 }
 

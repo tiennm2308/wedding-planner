@@ -5,7 +5,8 @@
 - Data: login gate + explicit Save to the user's Drive appDataFolder via `lib/planner/cloud.ts` + `session.ts` (ADR 0004);
   localStorage cache; JSON backup in Settings. Supabase template removed.
 - Home is `/plan` (brief → generated plan, ADR 0003). Online suggestions use free OSM/Openverse/Commons services.
-- Checks: `npm run lint`, `npm run typecheck`, `npm test` (42), `npm run build` pass.
+- Checks: `npm run lint`, `npm run typecheck`, `npm test` (43), `npm run build` pass.
+- UX/a11y audit 2026-12-18: `docs/audit-2026-12-18.md` (all findings fixed). Re-run the headless audit after big UI changes.
 
 ## To go live (owner)
 1. `gh auth login`, create the GitHub repo, push `main`, enable Pages (source: GitHub Actions).

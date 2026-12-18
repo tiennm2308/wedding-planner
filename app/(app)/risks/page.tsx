@@ -23,7 +23,7 @@ export default function RisksPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
           <Card title="Ma trận rủi ro" className="lg:col-span-2">
             <div className="flex gap-2">
-              <div className="flex flex-col justify-between py-1 text-[10px] text-muted-foreground [writing-mode:vertical-rl] rotate-180">Khả năng xảy ra →</div>
+              <div className="flex flex-col justify-between py-1 text-xs text-muted-foreground [writing-mode:vertical-rl] rotate-180">Khả năng xảy ra →</div>
               <div className="flex-1">
                 <div className="grid grid-cols-5 gap-1">
                   {[5, 4, 3, 2, 1].flatMap((l) => [1, 2, 3, 4, 5].map((i) => { const here = open.filter((x) => x.likelihood === l && x.impact === i); return (
@@ -31,7 +31,7 @@ export default function RisksPage() {
                       {here.map((x) => <button key={x.id} title={x.title} onClick={() => setSel(x.id)} className={`h-4 w-4 rounded-full border-2 border-white bg-primary ${sel === x.id ? "ring-2 ring-foreground" : ""}`} />)}
                     </div>); }))}
                 </div>
-                <div className="mt-1 text-center text-[10px] text-muted-foreground">Mức ảnh hưởng →</div>
+                <div className="mt-1 text-center text-xs text-muted-foreground">Mức ảnh hưởng →</div>
               </div>
             </div>
           </Card>
@@ -39,7 +39,7 @@ export default function RisksPage() {
             <div className="space-y-2">{sorted.map((x) => { const s = riskScore(x), lv = riskLevel(s); return (
               <button key={x.id} onClick={() => setSel(x.id)} className={`flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left ${sel === x.id ? "ring-2 ring-primary" : ""} ${x.status === "closed" ? "opacity-50" : ""}`}>
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-bold ${cellColor(s)}`}>{s}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{x.title}</span><span className="text-[11px] text-muted-foreground">{x.category}{x.owner ? ` · ${x.owner}` : ""}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{x.title}</span><span className="text-xs text-muted-foreground">{x.category}{x.owner ? ` · ${x.owner}` : ""}</span></span>
                 <Chip tone={x.status === "closed" ? "default" : lv === "high" ? "bad" : lv === "medium" ? "warn" : "good"}>{x.status === "closed" ? "đã đóng" : x.status === "watch" ? "theo dõi" : "mở"}</Chip>
               </button>); })}</div>
           </Card>
