@@ -24,6 +24,13 @@ export interface TimelineTask {
   durationDays: number; dependsOn: string[]; notes: string; auto?: boolean;
 }
 
+export interface MenuDrink { id: string; label: string; unit: string; price: number; qty: number }
+export interface MenuChoice {
+  enabled: boolean; courseId: string; coursePrice: number;
+  units: number;              // tables of 10 (VN) or guests (JP)
+  drinks: MenuDrink[]; servicePct: number;
+}
+
 export interface Payment { id: string; label: string; amount: number; dueDate: string; paidDate: string | null }
 
 export interface BudgetItem {
@@ -31,6 +38,7 @@ export interface BudgetItem {
   estimate: number; contract: number; vendorId: string | null; payments: Payment[]; notes: string;
   need?: string; low?: number; high?: number; auto?: boolean;
   included?: boolean; // false = left out of the total (unticked on the plan page)
+  menu?: MenuChoice;  // venue only: chosen course + drinks; replaces the per-guest estimate when enabled
 }
 
 export interface Guest {
@@ -49,6 +57,8 @@ export interface Vendor {
   need?: string; phone?: string; website?: string; address?: string; mapUrl?: string;
   source?: "osm" | "manual"; distanceKm?: number; auto?: boolean;
   estimate?: number; segment?: "high" | "mid" | "low"; why?: string; // segment-based estimate (not a quote)
+  stars?: number;   // official hotel classification from OpenStreetMap (not a review score)
+  views?: string[]; // reception settings matched from the name/tags (sea, garden, …)
 }
 
 export interface Venue {
@@ -82,6 +92,7 @@ export interface Brief {
   guestsBride: number; guestsGroom: number; guestsFromJP: number;
   budget: number; currency: Currency; tier: "tight" | "mid" | "comfort";
   style: string; priorities: string[]; ceremonies: string[];
+  views?: string[];        // preferred reception settings: indoor, garden, sea, mountain, river, rooftop
 }
 
 export interface PhotoOption { id: string; topic: string; thumb: string; url: string; title: string; creator: string; license: string; landing: string }

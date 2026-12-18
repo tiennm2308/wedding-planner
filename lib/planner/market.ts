@@ -210,3 +210,61 @@ export function needsFor(b: Brief): Need[] { return NEEDS.filter((n) => n.when(b
 export function mapsSearchUrl(q: string, city: string) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${q} ${city}`)}`;
 }
+
+// ------------------------------------------------------------------ reception view
+export interface View { key: string; label: string; premium: number; outdoor: boolean; match: RegExp; kwVN: string[]; kwJP: string[]; far: boolean }
+export const VIEWS: View[] = [
+  { key: "indoor", label: "Sảnh trong nhà", premium: 0, outdoor: false, far: false, kwVN: ["trung tâm hội nghị tiệc cưới"], kwJP: ["バンケット"],
+    match: /hội nghị|convention|palace|sảnh|ballroom|banquet|hotel|khách sạn|ホテル|会館|バンケット|宴会/i },
+  { key: "garden", label: "Sân vườn / ngoài trời", premium: 0.05, outdoor: true, far: false, kwVN: ["garden restaurant", "nhà hàng sân vườn", "garden"], kwJP: ["ガーデン", "garden"],
+    match: /garden|vườn|lawn|outdoor|ngoài trời|ガーデン|庭園|テラス|terrace/i },
+  { key: "sea", label: "View biển", premium: 0.2, outdoor: true, far: true, kwVN: ["beach resort", "resort biển", "seafood"], kwJP: ["オーシャン", "ベイ", "bay"],
+    match: /beach|biển|sea|ocean|bay|marina|coast|海|オーシャン|ベイ|マリーナ|シーサイド/i },
+  { key: "mountain", label: "View núi / đồi", premium: 0.2, outdoor: true, far: true, kwVN: ["resort", "resort núi"], kwJP: ["リゾート", "高原"],
+    match: /mountain|núi|đồi|hill|highland|valley|高原|山|リゾート/i },
+  { key: "river", label: "View sông / hồ", premium: 0.1, outdoor: false, far: false, kwVN: ["lakeside", "riverside", "ven hồ"], kwJP: ["リバーサイド", "riverside"],
+    match: /lake|hồ |hồ$|ven hồ|river|sông|riverside|lakeside|waterfront|リバー|レイク|湖|川|水辺/i },
+  { key: "rooftop", label: "Rooftop / view thành phố", premium: 0.15, outdoor: true, far: false, kwVN: ["rooftop", "sky bar"], kwJP: ["スカイ", "rooftop"],
+    match: /rooftop|sky|tầng thượng|skyline|tower|スカイ|ルーフトップ|タワー/i },
+];
+export const isVenueNeed = (key?: string) => key === "vn-venue" || key === "jp-venue";
+export const viewsOf = (text: string) => VIEWS.filter((v) => v.match.test(text)).map((v) => v.key);
+export const viewPremium = (keys: string[] = []) => Math.max(0, ...keys.map((k) => VIEWS.find((v) => v.key === k)?.premium ?? 0));
+
+// ------------------------------------------------------------------ menus & drinks
+// Typical 2025–2026 packages for big cities. Reference only: each venue has its own menu.
+export interface Course { id: string; country: Country; label: string; price: number; per: "table" | "guest"; dishes: string[] }
+export const COURSES: Course[] = [
+  { id: "vn-basic", country: "VN", label: "Tiêu chuẩn", price: 3_500_000, per: "table",
+    dishes: ["Súp cua gà xé", "Gỏi ngó sen tôm thịt", "Gà luộc lá chanh", "Tôm rang muối", "Bò xào thập cẩm", "Lẩu riêu cua bắp bò", "Xôi gấc", "Hoa quả tráng miệng"] },
+  { id: "vn-plus", country: "VN", label: "Nâng cao", price: 4_800_000, per: "table",
+    dishes: ["Súp hải sản", "Nộm sứa", "Chả giò hải sản", "Gà hấp hành", "Tôm hấp nước dừa", "Bò Úc sốt tiêu đen", "Cá diêu hồng hấp xì dầu", "Lẩu Thái hải sản", "Xôi gấc", "Bánh flan & hoa quả"] },
+  { id: "vn-premium", country: "VN", label: "Cao cấp", price: 6_500_000, per: "table",
+    dishes: ["Súp vi cá giả cua", "Salad tôm hùm baby", "Cua rang me", "Bò wagyu áp chảo", "Cá song hấp kiểu Hồng Kông", "Gà ta hấp lá chanh", "Lẩu nấm hải sản", "Xôi lá dứa", "Chè hạt sen long nhãn"] },
+  { id: "vn-luxury", country: "VN", label: "Khách sạn 5★", price: 9_000_000, per: "table",
+    dishes: ["Khai vị 3 món kiểu Âu", "Súp bào ngư", "Tôm hùm nướng phô mai", "Bò wagyu sốt vang đỏ", "Cá tuyết hấp", "Cơm chiên hải sản", "Bánh ngọt & tráng miệng kiểu Âu"] },
+  { id: "jp-casual", country: "JP", label: "カジュアル (cơ bản)", price: 12_000, per: "guest", dishes: ["前菜 Khai vị", "スープ Súp", "魚料理 Món cá", "肉料理 Món thịt", "デザート Tráng miệng", "パン・コーヒー"] },
+  { id: "jp-standard", country: "JP", label: "スタンダード (tiêu chuẩn)", price: 16_000, per: "guest", dishes: ["オードブル盛り合わせ", "スープ", "魚料理", "口直し (sorbet)", "牛フィレ肉料理", "デザートビュッフェ", "パン・コーヒー"] },
+  { id: "jp-wa", country: "JP", label: "和洋折衷 (Nhật–Âu)", price: 19_000, per: "guest", dishes: ["先付", "お造り (sashimi)", "椀物", "焼物 (cá tráp)", "和牛ステーキ", "寿司", "甘味"] },
+  { id: "jp-premium", country: "JP", label: "プレミアム (cao cấp)", price: 21_000, per: "guest", dishes: ["季節のオードブル", "フォアグラ", "オマール海老 (tôm hùm)", "口直し", "黒毛和牛フィレ", "ウェディングデザート", "パン・コーヒー"] },
+];
+
+/** Default drinks: [id, label, unit, price, quantity per table of 10 (VN) or per guest (JP)] */
+export const DRINKS: Record<Country, [string, string, string, number, number][]> = {
+  VN: [
+    ["beer", "Bia lon (Hà Nội / Sài Gòn)", "lon", 20_000, 18],
+    ["beer-premium", "Bia Heineken / Tiger lon", "lon", 28_000, 0],
+    ["soft", "Nước ngọt lon", "lon", 15_000, 8],
+    ["water", "Nước suối chai", "chai", 10_000, 10],
+    ["wine", "Rượu vang (chai)", "chai", 350_000, 0.5],
+    ["spirit", "Rượu mạnh (chai)", "chai", 1_200_000, 0],
+    ["toast", "Tháp ly & champagne khai tiệc", "gói", 1_500_000, 0],
+  ],
+  JP: [
+    ["nomihodai", "飲み放題 tiêu chuẩn (bia, vang, nước ngọt)", "người", 3_500, 1],
+    ["nomihodai-premium", "飲み放題 cao cấp (+ champagne, whisky)", "người", 5_500, 0],
+    ["toast", "乾杯シャンパン (ly nâng ly)", "người", 800, 0],
+    ["soft-only", "Nước ngọt free-flow (trẻ em / không uống)", "người", 1_800, 0],
+  ],
+};
+export const SERVICE_PCT: Record<Country, number> = { VN: 8, JP: 21 };

@@ -5,7 +5,7 @@
 - Data: owner's Google Drive file via `lib/planner/drive.ts` + `lib/planner/sync.ts` (ADR 0002);
   localStorage cache; JSON backup in Settings. Supabase template removed.
 - Home is `/plan` (brief → generated plan, ADR 0003). Online suggestions use free OSM/Openverse/Commons services.
-- Checks: `npm run lint`, `npm run typecheck`, `npm test` (29), `npm run build` pass.
+- Checks: `npm run lint`, `npm run typecheck`, `npm test` (34), `npm run build` pass.
 
 ## To go live (owner)
 1. `gh auth login`, create the GitHub repo, push `main`, enable Pages (source: GitHub Actions).

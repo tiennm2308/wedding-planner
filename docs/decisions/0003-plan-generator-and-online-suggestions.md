@@ -40,3 +40,15 @@ each job, the usual cost, and 3–4 photo ideas per item, then adjust it.
 - `/print`: an A4 document (cover, budget & vendors, options, timeline, run sheets, risks, style,
   notes) printed with the browser's "Save as PDF", so Vietnamese/Japanese fonts render correctly
   without a PDF library.
+
+## Update: ratings, reception view, menus
+- Ratings: OSM has no review scores and Google ratings need the paid Places API (not allowed), so
+  we show the official hotel class (`stars`) when present, a "Đánh giá Google" link that opens the
+  place on Google Maps, and the couple's own 1–5 rating. No score is ever invented.
+- Reception view (indoor, garden, sea, mountain, river/lake, rooftop): extra keyword searches for
+  venues (sea/mountain look 45 km out), only real hosting places (restaurant, events venue, hotel,
+  resort…), tagged by view, filterable; view venues get a price lift (garden +5 % … sea +20 %),
+  and outdoor/far choices add their risks.
+- Venue menu (`lib/planner/menu.ts`): course sets with dishes (VN per table of 10, JP per guest),
+  drinks (beer, soft drinks, water, wine, spirits, champagne toast; JP 飲み放題) and service +
+  tax %. Reference market prices, all editable; when enabled the venue line costs the menu total.

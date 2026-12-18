@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultBrief, generatePlan, briefProblems, needDeadline } from "./generate";
 import { emptyData } from "./logic";
 import { NEEDS } from "./market";
+import { menuTotals } from "./menu";
 import type { Brief } from "./types";
 
 const brief = (over: Partial<Brief> = {}): Brief => ({
@@ -15,7 +16,11 @@ describe("generatePlan", () => {
     expect(d.profile?.weddingDate).toBe("2099-10-10");
     expect(d.tasks.length).toBeGreaterThan(20);
     expect(d.tasks.some((t) => t.title.includes("visa"))).toBe(false);
-    expect(d.budget.find((x) => x.need === "vn-venue")?.estimate).toBe(Math.round(550_000 * 200 * 1.15)); // "food" is a default priority
+    const venue = d.budget.find((x) => x.need === "vn-venue")!;
+    expect(venue.menu?.courseId).toBe("vn-plus");          // mid tier
+    expect(venue.menu?.units).toBe(20);                    // 200 guests → 20 tables
+    expect(venue.estimate).toBe(menuTotals(venue.menu!).total);
+    expect(venue.high).toBe(900_000 * 200);
     expect(d.budget.some((x) => x.need?.startsWith("jp-"))).toBe(false);
     expect(d.day.length).toBeGreaterThan(5);
     expect(d.tables).toHaveLength(20);
@@ -29,7 +34,9 @@ describe("generatePlan", () => {
     expect(d.budget.some((x) => x.need === "jp-venue")).toBe(true);
     expect(d.budget.find((x) => x.need === "travel")?.estimate).toBe(14_000_000 * 12);
     expect(d.trips[0].people).toBe(12);
-    expect(d.budget.find((x) => x.need === "jp-venue")?.estimate).toBe(Math.round(22_000 * 12 * 1.15));
+    const jp = d.budget.find((x) => x.need === "jp-venue")!;
+    expect(jp.menu?.units).toBe(12);                       // Japan side: 12 guests, per person
+    expect(jp.menu?.drinks.find((x) => x.id === "nomihodai")?.qty).toBe(12);
     expect(d.hotels[0].rooms).toBe(6);
     expect(d.profile?.fx?.jpyToVnd).toBeGreaterThan(0);
     expect(d.tasks.some((t) => t.title.toLowerCase().includes("visa"))).toBe(true);
@@ -70,6 +77,16 @@ describe("generatePlan", () => {
     const venue = NEEDS.find((n) => n.key === "vn-venue")!;
     expect(needDeadline(venue, "2099-03-01", "2099-01-01")).toBe("2099-01-01");
     expect(needDeadline(venue, "2099-12-31", "2099-01-01")).toBe("2099-03-06");
+  });
+
+  it("lifts venue prices for a sea view and adds outdoor/far-away risks", () => {
+    const indoor = generatePlan(emptyData(), brief(), TODAY).budget.find((x) => x.need === "vn-venue")!;
+    const sea = generatePlan(emptyData(), brief({ views: ["sea"] }), TODAY);
+    const v = sea.budget.find((x) => x.need === "vn-venue")!;
+    expect(v.menu!.coursePrice).toBe(Math.round((4_800_000 * 1.2) / 1000) * 1000);
+    expect(v.estimate).toBeGreaterThan(indoor.estimate);
+    expect(sea.risks.some((r) => r.title.startsWith("Tiệc ngoài trời"))).toBe(true);
+    expect(sea.risks.some((r) => r.title.startsWith("Địa điểm xa"))).toBe(true);
   });
 
   it("validates the brief", () => {

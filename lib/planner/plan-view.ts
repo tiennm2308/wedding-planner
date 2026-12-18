@@ -1,5 +1,6 @@
 // Shared numbers for the plan page and the printable PDF, so both always agree.
 import { convert } from "./logic";
+import { menuTotals } from "./menu";
 import type { BudgetItem, Currency, PlannerData, Vendor } from "./types";
 
 /** A vendor's price: the couple's real quote if entered, else the segment estimate. */
@@ -10,9 +11,10 @@ export function optionsFor(vendors: Vendor[], need: string | undefined, max = 10
   return vendors.filter((v) => v.need === need).sort((a, b) => vendorPrice(b) - vendorPrice(a) || a.name.localeCompare(b.name)).slice(0, max);
 }
 
-/** What an item costs in the plan: signed contract > chosen vendor > the planned (average) estimate. */
-export function itemAmount(row: BudgetItem, vendors: Vendor[]): { amount: number; basis: "contract" | "vendor" | "estimate" } {
+/** What an item costs in the plan: signed contract > venue menu > chosen vendor > the planned (average) estimate. */
+export function itemAmount(row: BudgetItem, vendors: Vendor[]): { amount: number; basis: "contract" | "menu" | "vendor" | "estimate" } {
   if (row.contract > 0) return { amount: row.contract, basis: "contract" };
+  if (row.menu?.enabled) return { amount: menuTotals(row.menu).total, basis: "menu" };
   const v = row.vendorId ? vendors.find((x) => x.id === row.vendorId) : undefined;
   if (v && vendorPrice(v) > 0) return { amount: vendorPrice(v), basis: "vendor" };
   return { amount: row.estimate, basis: "estimate" };

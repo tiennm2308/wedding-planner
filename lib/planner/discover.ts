@@ -1,7 +1,7 @@
 // Online suggestions, run in the browser only when the couple allows it.
 // What leaves the device: a city name + country code (Nominatim), coordinates + business categories
 // (Overpass / OpenStreetMap) and style keywords (Openverse). Never names, dates, budgets or guests.
-import { mapsSearchUrl, needsFor, photoTopics, quantity, type Need } from "./market";
+import { VIEWS, isVenueNeed, mapsSearchUrl, needsFor, photoTopics, quantity, viewPremium, viewsOf, type Need } from "./market";
 import { priceFor, segmentOf, segmentScore } from "./pricing";
 import { uid } from "./logic";
 import type { Brief, PhotoOption, Vendor } from "./types";
@@ -58,10 +58,12 @@ export function pickCandidates(els: OsmEl[], needs: Need[], center: { lat: numbe
     const address = t["addr:full"] || [t["addr:housenumber"], t["addr:street"], t["addr:district"] || t["addr:suburb"], t["addr:city"]].filter(Boolean).join(", ");
     const km = Math.round(distanceKm(center, pos) * 10) / 10;
     const seg = segmentScore(t, km);
-    const estimate = brief ? priceFor(hit.n, quantity(hit.n, brief), seg.score) : undefined;
+    const views = isVenueNeed(hit.n.key) ? viewsOf(`${name} ${t["name:en"] ?? ""} ${t.description ?? ""} ${t["addr:full"] ?? ""} ${t.viewHint ?? ""}`) : undefined;
+    const stars = Number(t.stars) > 0 ? Number(t.stars) : undefined;
+    const estimate = brief ? Math.round(priceFor(hit.n, quantity(hit.n, brief), seg.score) * (1 + viewPremium(views))) : undefined;
     const v: Vendor = {
       id: uid(), type: hit.n.label, name, contact: phone, phone, website, address, need: hit.n.key, source: "osm", auto: true,
-      distanceKm: km, estimate, segment: segmentOf(seg.score), why: seg.why.join(", "), status: "research", quote: 0, currency: hit.n.currency, rating: 0, contractUrl: "",
+      distanceKm: km, estimate, stars, views, segment: segmentOf(seg.score), why: seg.why.join(", "), status: "research", quote: 0, currency: hit.n.currency, rating: 0, contractUrl: "",
       mapUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`, notes: "Tìm thấy trên OpenStreetMap, hãy gọi xác nhận còn hoạt động.",
     };
     const score = km - (phone ? 3 : 0) - (website ? 2 : 0);
@@ -108,10 +110,14 @@ export function overpassQuery(sels: string[], bbox: string) {
 }
 
 interface NomResult { osm_type: string; osm_id: number; lat: string; lon: string; name: string; display_name: string; category: string; type: string; extratags?: Tags | null }
+// Places that can actually host a reception (view searches otherwise return roads, parks, beaches…).
+const VENUE_TYPES = /^(restaurant|events_venue|conference_centre|wedding_hall|banquet_hall|hotel|resort|guest_house|bar|pub|cafe|biergarten|community_centre|club|marina)$/;
 const NOT_A_VENDOR = /^(swimming_pool|studio|attraction|bus_stop|station|school|university|hospital|clinic|pharmacy|parking|park|administrative|residential|road|street|place_of_worship|memorial|monument|artwork|museum|shrine|viewpoint|information|toilets|yes_memorial)$/;
 
-/** Fallback: keyword search bounded to the city box (Nominatim allows ~1 request/second). */
-export async function nominatimVendors(needs: Need[], center: { lat: number; lon: number }, km: number, brief?: Brief, onlyEmpty?: Set<string>) {
+/** Fallback: keyword search bounded to the city box (Nominatim allows ~1 request/second).
+ * `extra` adds keyword searches for one need (used for the preferred reception views). */
+export async function nominatimVendors(needs: Need[], center: { lat: number; lon: number }, km: number, brief?: Brief, onlyEmpty?: Set<string>,
+  extra?: { need: Need; keywords: { kw: string; view: string }[] }) {
   const [s, w, n, e] = bboxAround(center, km).split(",");
   const els: { need: Need; el: OsmEl }[] = [];
   for (const need of needs) {
@@ -122,11 +128,23 @@ export async function nominatimVendors(needs: Need[], center: { lat: number; lon
         const list = await nominatim<NomResult[]>(q);
         for (const r of list) {
           if (!r.name || NOT_A_VENDOR.test(r.type) || r.category === "historic" || r.category === "tourism" && need.key !== "travel" && r.type !== "hotel") continue;
+          if (isVenueNeed(need.key) && !VENUE_TYPES.test(r.type) && r.type !== "yes") continue;
           els.push({ need, el: { type: r.osm_type, id: r.osm_id, lat: Number(r.lat), lon: Number(r.lon),
             tags: { ...(r.extratags ?? {}), name: r.name, [r.category]: r.type, "addr:full": r.display_name.split(",").map((x) => x.trim()).filter((x) => x && x !== r.name).slice(0, 3).join(", ") } } });
         }
       } catch { /* keep going with the next keyword */ }
     }
+  }
+  for (const { kw, view } of extra?.keywords ?? []) {
+    const q = new URLSearchParams({ q: kw, format: "jsonv2", limit: "20", extratags: "1", bounded: "1", viewbox: `${w},${n},${e},${s}` });
+    try {
+      for (const r of await nominatim<NomResult[]>(q)) {
+        if (!r.name || !VENUE_TYPES.test(r.type)) continue;
+        els.push({ need: extra!.need, el: { type: r.osm_type, id: r.osm_id, lat: Number(r.lat), lon: Number(r.lon),
+          tags: { ...(r.extratags ?? {}), name: r.name, [r.category]: r.type, viewHint: VIEWS.find((v) => v.key === view)?.label ?? "",
+            "addr:full": r.display_name.split(",").map((x) => x.trim()).filter((x) => x && x !== r.name).slice(0, 3).join(", ") } } });
+      }
+    } catch { /* next */ }
   }
   // Each keyword is need-specific, so classify by the keyword's need, not by tags.
   return needs.flatMap((need) => pickCandidates(els.filter((x) => x.need === need).map((x) => x.el), [{ ...need, osm: ['nwr["name"~"."]'] }], center, 10, brief));
@@ -152,6 +170,16 @@ export async function findVendors(brief: Brief, country: "VN" | "JP", city: stri
     const extra = await nominatimVendors(needs, center, km, brief, empty);
     const seen = new Set((vendors ?? []).map((v) => `${v.need}|${v.name}`));
     vendors = [...(vendors ?? []), ...extra.filter((v) => !seen.has(`${v.need}|${v.name}`))];
+  }
+  // Preferred views (sea, garden…): extra venue searches; sea and mountain look further out.
+  const venue = needs.find((n) => isVenueNeed(n.key));
+  const wanted = VIEWS.filter((v) => v.key !== "indoor" && brief.views?.includes(v.key));
+  if (venue && wanted.length) {
+    const keywords = wanted.flatMap((v) => (country === "VN" ? v.kwVN : v.kwJP).map((kw) => ({ kw, view: v.key })));
+    const far = wanted.some((v) => v.far);
+    const extra = await nominatimVendors([venue], center, far ? 45 : km, brief, new Set(), { need: venue, keywords });
+    const seen = new Set(vendors.map((v) => `${v.need}|${v.name}`));
+    vendors = [...vendors, ...extra.filter((v) => !seen.has(`${v.need}|${v.name}`))];
   }
   return { center, vendors, source: empty ? "overpass" : "nominatim" };
 }

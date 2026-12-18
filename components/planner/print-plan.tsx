@@ -4,7 +4,8 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { usePlanner, useHydrated } from "@/lib/planner/store";
-import { NEEDS, STYLES } from "@/lib/planner/market";
+import { COURSES, NEEDS, STYLES, VIEWS, isVenueNeed } from "@/lib/planner/market";
+import { menuTotals } from "@/lib/planner/menu";
 import { needDeadline } from "@/lib/planner/generate";
 import { itemAmount, optionsFor, planTotals, sortedItems, vendorPrice } from "@/lib/planner/plan-view";
 import { SEGMENT_LABEL } from "@/lib/planner/pricing";
@@ -106,7 +107,7 @@ function Document({ d }: { d: PlannerData }) {
             <div className="muted" style={{ letterSpacing: ".3em", fontSize: "9pt", textTransform: "uppercase" }}>Kế hoạch cưới</div>
             <h1 style={{ fontSize: "40pt", lineHeight: 1.1, margin: "4mm 0", fontWeight: 600 }}>{p.partnerA} <span style={{ color: "var(--gold)" }}>&</span> {p.partnerB}</h1>
             <div style={{ fontSize: "13pt" }}>{b.dateFlexible ? `Tháng ${b.date.slice(5, 7)}/${b.date.slice(0, 4)} (chưa chốt ngày)` : longDate(p.weddingDate)}</div>
-            <div className="muted" style={{ fontSize: "11pt" }}>{where} · {b.guestsBride + b.guestsGroom} khách · {style?.label}</div>
+            <div className="muted" style={{ fontSize: "11pt" }}>{where} · {b.guestsBride + b.guestsGroom} khách · {style?.label}{(b.views ?? []).length ? ` · ${VIEWS.filter((x) => b.views!.includes(x.key)).map((x) => x.label).join(", ")}` : ""}</div>
             <div className="mt-6 flex h-6 w-72 overflow-hidden rounded">{d.concept.palette.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</div>
           </div>
           <div className="kpis">
@@ -136,7 +137,7 @@ function Document({ d }: { d: PlannerData }) {
                     <td><b>{r.name}</b><div className="muted" style={{ fontSize: "8pt" }}>{r.category}</div></td>
                     <td>{v ? <><span className="chosen">{v.name}</span>{v.phone && <div style={{ fontSize: "8pt" }}>{v.phone}</div>}</> : <span className="muted">Chưa chọn · {need?.who}</span>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{need ? fmtDate(needDeadline(need, p.weddingDate, today)) : ""}</td>
-                    <td className="num">{fmtMoney(amount, r.currency)}<div className="muted" style={{ fontSize: "7.5pt" }}>{basis === "contract" ? "hợp đồng" : basis === "vendor" ? (v && v.quote > 0 ? "báo giá" : "ước tính") : "bình quân"}</div></td>
+                    <td className="num">{fmtMoney(amount, r.currency)}<div className="muted" style={{ fontSize: "7.5pt" }}>{basis === "contract" ? "hợp đồng" : basis === "menu" ? "theo thực đơn" : basis === "vendor" ? (v && v.quote > 0 ? "báo giá" : "ước tính") : "bình quân"}</div></td>
                   </tr>
                 );
               })}
@@ -150,6 +151,30 @@ function Document({ d }: { d: PlannerData }) {
           {excluded.length > 0 && <p className="muted" style={{ fontSize: "8.5pt" }}>Không tính vào tổng: {excluded.map((r) => r.name).join(", ")}.</p>}
         </section>
 
+        {included.filter((r) => isVenueNeed(r.need) && r.menu?.enabled).map((r) => {
+          const m = r.menu!, mt = menuTotals(m), c = COURSES.find((x) => x.id === m.courseId);
+          const v = d.vendors.find((x) => x.id === r.vendorId);
+          return (
+            <section key={`menu-${r.id}`} style={{ breakInside: "avoid" }}>
+              <h2>Thực đơn & đồ uống · {r.name}</h2>
+              <p style={{ marginTop: 0 }}>{v ? <b>{v.name}</b> : <span className="muted">Chưa chọn nhà hàng</span>} · Set <b>{c?.label}</b>: {fmtMoney(m.coursePrice, r.currency)} / {c?.per === "table" ? "bàn 10 người" : "khách"} × {m.units}</p>
+              {c && <p className="muted" style={{ fontSize: "8.5pt" }}>{c.dishes.join(" · ")}</p>}
+              <table>
+                <thead><tr><th>Đồ uống</th><th className="num">Đơn giá</th><th className="num">Số lượng</th><th className="num">Thành tiền</th></tr></thead>
+                <tbody>{m.drinks.filter((x) => x.qty > 0).map((x) => <tr key={x.id}><td>{x.label}</td><td className="num">{fmtMoney(x.price, r.currency)}</td><td className="num">{x.qty} {x.unit}</td><td className="num">{fmtMoney(x.price * x.qty, r.currency)}</td></tr>)}</tbody>
+              </table>
+              <table style={{ width: "60%", marginLeft: "auto", marginTop: "2mm" }}>
+                <tbody>
+                  <tr><td>Món ăn</td><td className="num">{fmtMoney(mt.food, r.currency)}</td></tr>
+                  <tr><td>Đồ uống</td><td className="num">{fmtMoney(mt.drinks, r.currency)}</td></tr>
+                  <tr><td>Phí phục vụ + thuế ({m.servicePct}%)</td><td className="num">{fmtMoney(mt.fee, r.currency)}</td></tr>
+                </tbody>
+                <tfoot><tr><td>Tổng tiệc</td><td className="num">{fmtMoney(mt.total, r.currency)}</td></tr></tfoot>
+              </table>
+            </section>
+          );
+        })}
+
         <section>
           <h2>2. Phương án nhà cung cấp</h2>
           <p className="muted" style={{ fontSize: "8.5pt", marginTop: 0 }}>Tối đa 10 phương án mỗi mục, giá cao → thấp. Giá &quot;ước tính&quot; theo phân khúc (hạng sao, thương hiệu, vị trí), chưa phải báo giá.</p>
@@ -162,7 +187,7 @@ function Document({ d }: { d: PlannerData }) {
                 {opts.map((v, i) => (
                   <div className="opt" key={v.id}>
                     <span className={v.id === r.vendorId ? "chosen" : "muted"}>{v.id === r.vendorId ? "✓" : i + 1}</span>
-                    <span><span className={v.id === r.vendorId ? "chosen" : ""}>{v.name}</span>{v.segment && <> <span className="tag">{SEGMENT_LABEL[v.segment]}</span></>}
+                    <span><span className={v.id === r.vendorId ? "chosen" : ""}>{v.name}</span>{v.stars ? <span style={{ color: "#b7791f" }}> {"★".repeat(Math.min(5, v.stars))}</span> : null}{v.rating ? <span className="muted"> · bạn chấm {v.rating}/5</span> : null}{v.segment && <> <span className="tag">{SEGMENT_LABEL[v.segment]}</span></>}{v.views?.map((k) => <span key={k}> <span className="tag">{VIEWS.find((x) => x.key === k)?.label}</span></span>)}
                       <span className="muted"> · {[v.phone, v.address, v.website].filter(Boolean).join(" · ")}</span></span>
                     <span className="num">{vendorPrice(v) ? fmtMoney(vendorPrice(v), v.currency) : "—"} <span className="muted" style={{ fontSize: "7pt" }}>{v.quote > 0 ? "báo giá" : "ước tính"}</span></span>
                   </div>

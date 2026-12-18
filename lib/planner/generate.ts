@@ -2,7 +2,8 @@
 // Items made here carry `auto: true`; anything the couple edits becomes theirs (`auto: false`) and
 // is never replaced when the plan is regenerated.
 import { addDays, emptyData, seedTasks, uid } from "./logic";
-import { DECOR_BY_STYLE, NEEDS, STYLES, needsFor, quantity, tierIndex, type Need } from "./market";
+import { DECOR_BY_STYLE, NEEDS, STYLES, VIEWS, isVenueNeed, needsFor, quantity, tierIndex, viewPremium, type Need } from "./market";
+import { defaultMenu, menuTotals } from "./menu";
 import { CEREMONY_KINDS, CHECKLIST, DAY_TEMPLATES, PHASES, POST_CHECKLIST, RISK_TEMPLATES } from "./templates";
 import type { Brief, BudgetItem, Ceremony, Currency, DayItem, PlannerData, Risk, WeddingProfile } from "./types";
 
@@ -13,7 +14,7 @@ export function defaultBrief(): Brief {
   return {
     partnerA: "", partnerB: "", date: "", dateFlexible: false, country: "VN", cityVN: "", cityJP: "",
     guestsBride: 100, guestsGroom: 100, guestsFromJP: 0, budget: 0, currency: "VND", tier: "mid",
-    style: "classic", priorities: ["photo", "food"], ceremonies: ["an-hoi", "vu-quy", "thanh-hon", "tiec-vn"],
+    style: "classic", priorities: ["photo", "food"], ceremonies: ["an-hoi", "vu-quy", "thanh-hon", "tiec-vn"], views: ["indoor"],
   };
 }
 
@@ -55,7 +56,8 @@ export function needCost(n: Need, b: Brief) {
   const q = quantity(n, b);
   const i = tierIndex(b.tier);
   const boost = b.priorities.includes(n.priority ?? "-") && i < 2 ? 1.15 : 1; // a priority gets a bit more room
-  return { qty: q, avg: Math.round(n.price[i] * q * boost), low: n.price[0] * q, high: n.price[2] * q };
+  const view = isVenueNeed(n.key) ? 1 + viewPremium(b.views) : 1;            // sea / mountain / rooftop venues cost more
+  return { qty: q, avg: Math.round(n.price[i] * q * boost * view), low: Math.round(n.price[0] * q * view), high: Math.round(n.price[2] * q * view) };
 }
 
 function relevantChecklistKeys(b: Brief): Set<string> {
@@ -67,6 +69,14 @@ function relevantChecklistKeys(b: Brief): Set<string> {
 }
 
 const keepUser = <T extends { auto?: boolean }>(items: T[]) => items.filter((x) => x.auto === false || x.auto === undefined);
+
+/** Venue line: course + drinks by tier, course price lifted for view venues; the estimate follows the menu. */
+function venueMenu(n: Need, guests: number, brief: Brief) {
+  const menu = defaultMenu(n.country, guests, brief.tier);
+  const lift = 1 + viewPremium(brief.views);
+  menu.coursePrice = Math.round((menu.coursePrice * lift) / 1000) * 1000;
+  return { menu, estimate: menuTotals(menu).total };
+}
 
 export function generatePlan(prev: PlannerData, brief: Brief, today: string): PlannerData {
   const base = { ...emptyData(), ...prev };
@@ -120,6 +130,7 @@ export function generatePlan(prev: PlannerData, brief: Brief, today: string): Pl
       return {
         id: uid(), category: n.category, name: n.label, currency: n.currency, estimate: c.avg, low: c.low, high: c.high,
         contract: 0, vendorId: null, payments: [], need: n.key, auto: true,
+        ...(isVenueNeed(n.key) ? venueMenu(n, c.qty, brief) : {}),
         notes: `${c.qty > 1 ? `${c.qty} × ` : ""}giá tham khảo thị trường (${n.country === "VN" ? "VN" : "Nhật"}). Liên hệ: ${n.who}.`,
       };
     }),
@@ -158,6 +169,15 @@ export function generatePlan(prev: PlannerData, brief: Brief, today: string): Pl
         likelihood: title.startsWith("Mưa") ? (month >= 5 && month <= 10 ? 4 : 2) : likelihood, impact,
       })),
   ];
+
+  // Outdoor or far-away settings bring their own risks.
+  const views = VIEWS.filter((v) => brief.views?.includes(v.key));
+  if (views.some((v) => v.outdoor) && !risks.some((r) => r.title.startsWith("Tiệc ngoài trời")))
+    risks.push({ id: uid(), title: "Tiệc ngoài trời gặp mưa, gió hoặc nắng nóng", category: "Thời tiết", likelihood: month >= 5 && month <= 10 ? 4 : 3, impact: 4,
+      mitigation: "Hỏi địa điểm phương án sảnh trong nhà; đặt lều/nhà bạt dự phòng; quạt, ô, nước mát cho khách.", contingency: "Chuyển nghi lễ vào sảnh; rút gọn phần ngoài trời.", owner: "", status: "open", auto: true });
+  if (views.some((v) => v.far) && !risks.some((r) => r.title.startsWith("Địa điểm xa")))
+    risks.push({ id: uid(), title: "Địa điểm xa trung tâm: khách đi lại và lưu trú", category: "Di chuyển", likelihood: 3, impact: 3,
+      mitigation: "Thuê xe đưa đón theo giờ cố định; giữ phòng gần địa điểm cho khách ở xa.", contingency: "Livestream cho khách không đi được.", owner: "", status: "open", auto: true });
 
   // Concept: palette and decor list from the chosen style; mood board keeps the couple's picks.
   const userDecor = keepUser(prev.concept.decor);

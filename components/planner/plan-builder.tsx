@@ -4,15 +4,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Check, ChevronDown, ExternalLink, FileDown, Globe, Loader2, MapPin, Pencil, Phone, RefreshCw, Search, Sparkles, Wand2,
+  Check, ChevronDown, ExternalLink, FileDown, Globe, Loader2, MapPin, Pencil, Phone, RefreshCw, Search, Sparkles, Star, Wand2,
 } from "lucide-react";
 import { update, usePlanner, patch } from "@/lib/planner/store";
 import { briefFromProfile, briefProblems, defaultBrief, generatePlan, needDeadline } from "@/lib/planner/generate";
-import { NEEDS, PRIORITIES, STYLES, mapsSearchUrl, photoTopics, type Need } from "@/lib/planner/market";
+import { COURSES, NEEDS, PRIORITIES, STYLES, VIEWS, isVenueNeed, mapsSearchUrl, photoTopics, type Need } from "@/lib/planner/market";
+import { menuTotals } from "@/lib/planner/menu";
 import { findPhotos, findVendors } from "@/lib/planner/discover";
 import { countdown, daysBetween, fmtDate, fmtMoney, todayIso } from "@/lib/planner/logic";
 import { CEREMONY_KINDS } from "@/lib/planner/templates";
-import type { Brief, BudgetItem, Currency, PlannerData, Vendor } from "@/lib/planner/types";
+import type { Brief, BudgetItem, Currency, MenuChoice, MenuDrink, PlannerData, Vendor } from "@/lib/planner/types";
 import { Chip, Field, NumberInput } from "./ui";
 import { itemAmount, optionsFor, planTotals, sortedItems, vendorPrice } from "@/lib/planner/plan-view";
 import { SEGMENT_LABEL } from "@/lib/planner/pricing";
@@ -154,10 +155,11 @@ function BriefForm({ b, setB, online, setOnline, problems, busy, hasPlan, onRun 
   problems: string[]; busy: boolean; hasPlan: boolean; onRun: () => void;
 }) {
   const set = <K extends keyof Brief>(k: K, v: Brief[K]) => setB((x) => ({ ...x, [k]: v }));
-  const toggle = (k: "priorities" | "ceremonies", v: string, max = 99) => setB((x) => {
-    const has = x[k].includes(v);
-    if (!has && x[k].length >= max) return x;
-    return { ...x, [k]: has ? x[k].filter((y) => y !== v) : [...x[k], v] };
+  const toggle = (k: "priorities" | "ceremonies" | "views", v: string, max = 99) => setB((x) => {
+    const cur = x[k] ?? [];
+    const has = cur.includes(v);
+    if (!has && cur.length >= max) return x;
+    return { ...x, [k]: has ? cur.filter((y) => y !== v) : [...cur, v] };
   });
   const kinds = CEREMONY_KINDS.filter((c) => b.country === "both" || c.country === b.country);
   return (
@@ -220,6 +222,11 @@ function BriefForm({ b, setB, online, setOnline, problems, busy, hasPlan, onRun 
         </div>
       </div>
 
+      <div>
+        <div className="mb-2 text-xs font-medium text-muted-foreground">View tổ chức tiệc (chọn một hoặc nhiều)</div>
+        <div className="flex flex-wrap gap-2">{VIEWS.map((v) => <Toggle key={v.key} on={(b.views ?? []).includes(v.key)} onClick={() => toggle("views", v.key)}>{v.label}</Toggle>)}</div>
+      </div>
+
       <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
         <label className="flex flex-1 items-start gap-2 text-xs text-muted-foreground">
           <input type="checkbox" className="mt-0.5" checked={online} onChange={(e) => setOnline(e.target.checked)} />
@@ -246,6 +253,7 @@ function BriefSummary({ b }: { b: Brief }) {
       <span>{b.guestsBride + b.guestsGroom} khách{b.guestsFromJP ? ` (${b.guestsFromJP} từ Nhật)` : ""}</span>
       {b.budget > 0 && <span>{fmtMoney(b.budget, b.currency)}</span>}
       <span>{style?.label}</span>
+      {(b.views ?? []).length > 0 && <span>{VIEWS.filter((v) => b.views!.includes(v.key)).map((v) => v.label).join(", ")}</span>}
     </div>
   );
 }
@@ -399,10 +407,15 @@ function RowGroup({ row, need, vendors, deadline, today, isOpen, onToggle, brief
 }) {
   const city = need?.country === "JP" ? brief.cityJP : brief.cityVN;
   const days = deadline ? daysBetween(today, deadline) : 0;
-  const options = optionsFor(vendors, row.need);
+  const venue = isVenueNeed(row.need);
+  const [view, setView] = useState<string>("all");
+  const pool = vendors.filter((v) => v.need === row.need);
+  const viewCounts = VIEWS.map((v) => ({ v, n: pool.filter((x) => x.views?.includes(v.key)).length })).filter((x) => x.n > 0 || brief.views?.includes(x.v.key));
+  const options = optionsFor(view === "all" ? pool : pool.filter((x) => x.views?.includes(view)), row.need);
   const chosen = vendors.find((v) => v.id === row.vendorId);
   const { amount, basis } = itemAmount(row, vendors);
   const on = row.included !== false;
+  const BASIS = { contract: "hợp đồng", menu: "theo thực đơn", vendor: chosen && chosen.quote > 0 ? "báo giá" : "ước tính bên đã chọn", estimate: "bình quân thị trường" };
   return (
     <>
       <tr onClick={onToggle} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
@@ -417,12 +430,12 @@ function RowGroup({ row, need, vendors, deadline, today, isOpen, onToggle, brief
         </td>
         <td className="col-span-2 col-start-2 row-start-2 mt-1 text-xs md:col-span-1 md:col-start-auto md:row-start-auto md:mt-0 md:px-3 md:py-3 md:text-sm">
           {chosen ? <span className="font-medium text-emerald-700"><Check size={13} className="mr-1 inline" />{chosen.name}</span>
-            : options.length ? <span className="text-muted-foreground">Chưa chọn · <span className="text-foreground">{options.length} phương án</span></span>
+            : pool.length ? <span className="text-muted-foreground">Chưa chọn · <span className="text-foreground">{Math.min(10, pool.length)} phương án</span></span>
               : <span className="text-muted-foreground">Chưa có gợi ý · tìm trên Maps</span>}
         </td>
         <td className="text-right md:px-3 md:py-3">
           <div className="font-semibold tabular-nums">{fmtMoney(amount, row.currency, true)}</div>
-          <div className="text-[11px] text-muted-foreground">{basis === "contract" ? "hợp đồng" : basis === "vendor" ? (chosen && chosen.quote > 0 ? "báo giá" : "ước tính bên đã chọn") : "bình quân thị trường"}</div>
+          <div className="text-[11px] text-muted-foreground">{BASIS[basis]}</div>
         </td>
         <td className="hidden md:table-cell md:px-3 md:py-3">{deadline && <Chip tone={days <= 0 ? "bad" : days <= 30 ? "warn" : "default"}>{days <= 0 ? "Ngay bây giờ" : fmtDate(deadline)}</Chip>}</td>
         <td className="hidden pr-4 md:table-cell"><ChevronDown size={16} className={`transition ${isOpen ? "rotate-180" : ""}`} /></td>
@@ -436,16 +449,27 @@ function RowGroup({ row, need, vendors, deadline, today, isOpen, onToggle, brief
                   <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{options.length} phương án gần {city} · giá cao → thấp</div>
                   {row.low !== undefined && <div className="text-xs text-muted-foreground">Thị trường: {fmtMoney(row.low, row.currency, true)} – {fmtMoney(row.high ?? row.low, row.currency, true)}</div>}
                 </div>
-                {options.length === 0 ? (
+                {venue && viewCounts.length > 0 && (
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    <ViewChip on={view === "all"} onClick={() => setView("all")}>Tất cả ({pool.length})</ViewChip>
+                    {viewCounts.map(({ v, n }) => (
+                      <ViewChip key={v.key} on={view === v.key} onClick={() => setView(v.key)} hint={brief.views?.includes(v.key)}>{v.label} ({n})</ViewChip>
+                    ))}
+                  </div>
+                )}
+                {venue && view !== "all" && options.length === 0 && (
+                  <p className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Chưa tìm thấy địa điểm &quot;{VIEWS.find((v) => v.key === view)?.label}&quot; quanh {city}. Thử tìm trên Google Maps, hoặc cân nhắc thành phố khác (ví dụ ven biển cho view biển).</p>
+                )}
+                {options.length === 0 && view === "all" ? (
                   <p className="text-sm text-muted-foreground">Bản đồ mở chưa có dữ liệu cho mục này. Bấm &quot;Tìm nhà cung cấp&quot; ở trên, hoặc tìm trên Google Maps.</p>
-                ) : (
+                ) : options.length > 0 && (
                   <ol className="divide-y overflow-hidden rounded-xl border bg-white/90">
-                    {options.map((v, i) => <OptionRow key={v.id} v={v} rank={i + 1} chosen={chosen?.id === v.id} row={row} />)}
+                    {options.map((v, i) => <OptionRow key={v.id} v={v} rank={i + 1} chosen={chosen?.id === v.id} row={row} city={city} />)}
                   </ol>
                 )}
                 {need && (
-                  <a className="btn-ghost mt-2 w-full sm:w-auto" href={mapsSearchUrl(need.search, city)} target="_blank" rel="noopener noreferrer">
-                    <Search size={14} /> Tìm thêm &quot;{need.search}&quot; trên Google Maps <ExternalLink size={12} />
+                  <a className="btn-ghost mt-2 w-full sm:w-auto" href={mapsSearchUrl(view !== "all" && venue ? `${need.search} ${VIEWS.find((v) => v.key === view)?.label}` : need.search, city)} target="_blank" rel="noopener noreferrer">
+                    <Search size={14} /> Tìm thêm trên Google Maps <ExternalLink size={12} />
                   </a>
                 )}
               </div>
@@ -456,13 +480,16 @@ function RowGroup({ row, need, vendors, deadline, today, isOpen, onToggle, brief
                     <ul className="list-disc space-y-1 pl-4 text-sm">{need.ask.map((q) => <li key={q}>{q}</li>)}</ul>
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label={`Dự tính nếu chưa chọn (${row.currency})`}><NumberInput value={row.estimate} onChange={(n) => patch("budget", row.id, { estimate: n })} /></Field>
-                  <Field label="Đã ký hợp đồng"><NumberInput value={row.contract} onChange={(n) => patch("budget", row.id, { contract: n })} placeholder="Chưa" /></Field>
-                </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">Giá của từng nhà cung cấp là <b>ước tính theo phân khúc</b> (hạng sao, thương hiệu, vị trí), chưa phải báo giá. Nhập báo giá thật vào ô &quot;Báo giá&quot; để thay thế.</p>
+                {!venue && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label={`Dự tính nếu chưa chọn (${row.currency})`}><NumberInput value={row.estimate} onChange={(n) => patch("budget", row.id, { estimate: n })} /></Field>
+                    <Field label="Đã ký hợp đồng"><NumberInput value={row.contract} onChange={(n) => patch("budget", row.id, { contract: n })} placeholder="Chưa" /></Field>
+                  </div>
+                )}
+                <p className="text-[11px] leading-relaxed text-muted-foreground">Giá từng nhà cung cấp là <b>ước tính theo phân khúc</b> (hạng sao, thương hiệu, vị trí, view), chưa phải báo giá. Sao vàng là hạng sao chính thức (khách sạn); đánh giá của khách xem qua link Google Maps.</p>
               </div>
             </div>
+            {venue && row.menu && need && <MenuPanel row={row} country={need.country} />}
           </td>
         </tr>
       )}
@@ -470,24 +497,55 @@ function RowGroup({ row, need, vendors, deadline, today, isOpen, onToggle, brief
   );
 }
 
-function OptionRow({ v, rank, chosen, row }: { v: Vendor; rank: number; chosen: boolean; row: BudgetItem }) {
+function ViewChip({ on, onClick, children, hint }: { on: boolean; onClick: () => void; children: React.ReactNode; hint?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on}
+      className={`rounded-full border px-2.5 py-1 text-xs transition ${on ? "border-primary bg-primary text-primary-foreground" : hint ? "border-primary/50 bg-primary/5 text-primary" : "bg-white hover:border-primary/40"}`}>{children}</button>
+  );
+}
+
+function Stars({ value, onChange, size = 14, label }: { value: number; onChange?: (n: number) => void; size?: number; label: string }) {
+  return (
+    <span className="inline-flex items-center" role={onChange ? "radiogroup" : "img"} aria-label={`${label}: ${value}/5`}>
+      {[1, 2, 3, 4, 5].map((n) => onChange ? (
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} sao`} onClick={() => onChange(value === n ? 0 : n)} className="p-0.5">
+          <Star size={size} className={n <= value ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"} />
+        </button>
+      ) : <Star key={n} size={size} className={n <= value ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"} />)}
+    </span>
+  );
+}
+
+function OptionRow({ v, rank, chosen, row, city }: { v: Vendor; rank: number; chosen: boolean; row: BudgetItem; city: string }) {
   const choose = () => {
     patch("budget", row.id, { vendorId: chosen ? null : v.id });
     patch("vendors", v.id, { status: chosen ? "research" : "contacted" });
+    // Picking a venue suggests the matching course (a 5★ hotel → its top course).
+    if (!chosen && row.menu && v.segment) {
+      const list = COURSES.filter((c) => c.country === (row.currency === "JPY" ? "JP" : "VN"));
+      const idx = v.segment === "low" ? 0 : v.segment === "mid" ? 1 : (v.stars ?? 0) >= 5 ? list.length - 1 : list.length - 2;
+      const c = list[idx];
+      const menu = { ...row.menu, courseId: c.id, coursePrice: c.price };
+      patch("budget", row.id, { menu, estimate: menuTotals(menu).total });
+    }
   };
   const price = vendorPrice(v);
+  const reviews = mapsSearchUrl(`${v.name} ${v.address ?? ""}`.trim(), city);
   return (
     <li className={`grid grid-cols-[auto_1fr_auto] items-start gap-x-3 gap-y-1 p-3 ${chosen ? "bg-emerald-50" : ""}`}>
       <span className={`mt-0.5 grid h-6 w-6 place-items-center rounded-full text-xs font-semibold ${chosen ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>{chosen ? <Check size={13} /> : rank}</span>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-medium">{v.name}</span>
+          {v.stars ? <span className="inline-flex items-center gap-1 text-xs text-amber-700"><Stars value={Math.min(5, v.stars)} size={12} label="Hạng sao" /> {v.stars}★</span> : null}
           {v.segment && <Chip tone={SEG_TONE[v.segment]}>{SEGMENT_LABEL[v.segment]}</Chip>}
+          {v.views?.map((k) => <Chip key={k} tone="primary">{VIEWS.find((x) => x.key === k)?.label}</Chip>)}
         </div>
         <div className="text-xs text-muted-foreground">{[v.address, v.distanceKm !== undefined ? `${v.distanceKm} km` : "", v.why].filter(Boolean).join(" · ")}</div>
-        <div className="mt-1 flex flex-wrap gap-3 text-xs">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           {v.phone && <a className="text-primary hover:underline" href={`tel:${v.phone.replace(/[^\d+]/g, "")}`}><Phone size={12} className="mr-1 inline" />{v.phone}</a>}
           {v.website && <a className="text-primary hover:underline" href={v.website.startsWith("http") ? v.website : `https://${v.website}`} target="_blank" rel="noopener noreferrer"><Globe size={12} className="mr-1 inline" />Website</a>}
+          <a className="text-primary hover:underline" href={reviews} target="_blank" rel="noopener noreferrer"><Star size={12} className="mr-1 inline" />Đánh giá Google</a>
           {v.mapUrl && <a className="text-primary hover:underline" href={v.mapUrl} target="_blank" rel="noopener noreferrer"><MapPin size={12} className="mr-1 inline" />Bản đồ</a>}
         </div>
       </div>
@@ -498,11 +556,78 @@ function OptionRow({ v, rank, chosen, row }: { v: Vendor; rank: number; chosen: 
         </div>
         <button className={chosen ? "btn-primary px-3 py-1 text-xs" : "btn-ghost px-3 py-1 text-xs"} onClick={choose}>{chosen ? "Đã chọn" : "Chọn"}</button>
       </div>
-      <label className="col-start-2 col-end-4 flex items-center gap-2 text-xs text-muted-foreground">
-        Báo giá thật
-        <NumberInput className="input-soft h-7 max-w-[160px] py-0 text-xs" value={v.quote} onChange={(n) => patch("vendors", v.id, { quote: n })} placeholder="chưa có" />
-      </label>
+      <div className="col-start-2 col-end-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1">Bạn chấm <Stars value={v.rating} onChange={(n) => patch("vendors", v.id, { rating: n })} label="Đánh giá của bạn" /></span>
+        <label className="flex items-center gap-2">Báo giá thật
+          <NumberInput className="input-soft h-7 max-w-[150px] py-0 text-xs" value={v.quote} onChange={(n) => patch("vendors", v.id, { quote: n })} placeholder="chưa có" />
+        </label>
+      </div>
     </li>
+  );
+}
+
+function MenuPanel({ row, country }: { row: BudgetItem; country: "VN" | "JP" }) {
+  const m = row.menu!;
+  const courses = COURSES.filter((c) => c.country === country);
+  const t = menuTotals(m);
+  const cur = row.currency;
+  const save = (menu: MenuChoice) => patch("budget", row.id, { menu, estimate: menuTotals(menu).total });
+  const setDrink = (id: string, f: Partial<MenuDrink>) => save({ ...m, drinks: m.drinks.map((d) => (d.id === id ? { ...d, ...f } : d)) });
+  const unitLabel = country === "VN" ? "bàn (10 người)" : "khách";
+  return (
+    <div className="mt-5 rounded-2xl border bg-white/90 p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-display text-lg font-semibold">Thực đơn & đồ uống</h3>
+          <p className="text-xs text-muted-foreground">Set món và giá tham khảo thị trường; khi có thực đơn thật của nhà hàng, sửa giá ngay tại đây.</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={m.enabled} onChange={(e) => save({ ...m, enabled: e.target.checked })} /> Tính tiền theo thực đơn</label>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {courses.map((c) => {
+          const on = m.courseId === c.id;
+          return (
+            <button key={c.id} type="button" onClick={() => save({ ...m, courseId: c.id, coursePrice: c.price })} aria-pressed={on}
+              className={`rounded-xl border p-3 text-left transition ${on ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/40"}`}>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-medium">{c.label}</span>
+                <span className="text-sm font-semibold tabular-nums">{fmtMoney(on ? m.coursePrice : c.price, cur)}</span>
+              </div>
+              <div className="text-[11px] text-muted-foreground">/ {c.per === "table" ? "bàn 10 người" : "khách"}</div>
+              <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">{c.dishes.map((d) => <li key={d}>· {d}</li>)}</ul>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <Field label={`Giá set đã chọn (${cur} / ${country === "VN" ? "bàn" : "khách"})`}><NumberInput value={m.coursePrice} onChange={(n) => save({ ...m, coursePrice: n })} /></Field>
+        <Field label={`Số ${unitLabel}`}><NumberInput value={m.units} onChange={(n) => save({ ...m, units: n })} /></Field>
+        <Field label="Phí phục vụ + thuế (%)"><NumberInput value={m.servicePct} onChange={(n) => save({ ...m, servicePct: n })} /></Field>
+      </div>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[520px] text-sm">
+          <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5 font-medium">Đồ uống</th><th className="py-1.5 font-medium">Đơn giá</th><th className="py-1.5 font-medium">Số lượng</th><th className="py-1.5 text-right font-medium">Thành tiền</th></tr></thead>
+          <tbody>
+            {m.drinks.map((d) => (
+              <tr key={d.id} className={`border-t ${d.qty ? "" : "text-muted-foreground"}`}>
+                <td className="py-1.5 pr-2">{d.label}</td>
+                <td className="py-1.5 pr-2"><NumberInput className="input-soft h-8 w-28 py-0 text-sm" value={d.price} onChange={(n) => setDrink(d.id, { price: n })} /></td>
+                <td className="py-1.5 pr-2"><span className="flex items-center gap-1"><NumberInput className="input-soft h-8 w-20 py-0 text-sm" value={d.qty} onChange={(n) => setDrink(d.id, { qty: n })} /> <span className="text-xs">{d.unit}</span></span></td>
+                <td className="py-1.5 text-right tabular-nums">{fmtMoney(d.price * d.qty, cur)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 border-t pt-3 text-sm sm:max-w-md sm:justify-self-end">
+        <dt className="text-muted-foreground">Món ăn ({m.units} {unitLabel})</dt><dd className="text-right tabular-nums">{fmtMoney(t.food, cur)}</dd>
+        <dt className="text-muted-foreground">Đồ uống</dt><dd className="text-right tabular-nums">{fmtMoney(t.drinks, cur)}</dd>
+        <dt className="text-muted-foreground">Phí phục vụ + thuế ({m.servicePct}%)</dt><dd className="text-right tabular-nums">{fmtMoney(t.fee, cur)}</dd>
+        <dt className="font-semibold">Tổng tiệc</dt><dd className="text-right font-semibold tabular-nums">{fmtMoney(t.total, cur)}</dd>
+      </dl>
+      <p className="mt-2 text-[11px] text-muted-foreground">{country === "VN" ? "Mức tiêu thụ mặc định: ~18 lon bia, 8 lon nước ngọt, 10 chai nước/bàn. Nhiều nhà hàng cho mang đồ uống ngoài (có thể tính phí mở chai): hỏi trước để tiết kiệm." : "飲み放題 tính theo đầu khách, thường 2,5–3 giờ. Trẻ em/khách không uống có thể chọn gói nước ngọt."}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:max-w-sm"><Field label="Đã ký hợp đồng (thay toàn bộ)"><NumberInput value={row.contract} onChange={(n) => patch("budget", row.id, { contract: n })} placeholder="Chưa" /></Field></div>
+    </div>
   );
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 — Ratings, reception view, menus & drinks
+- Vendor options show official hotel stars, a Google Maps reviews link and the couple's own star rating.
+- Brief: choose reception views (indoor, garden, sea, mountain, river/lake, rooftop); venues tagged and filterable by view.
+- Venue menu: course sets with dishes and prices, drinks with unit prices and quantities, service + tax; included in totals and the PDF.
+
 ## 2026-12-18 — Vendor options, tick boxes, PDF
 - Up to 10 vendor options per item (price high → low) with segment-based estimates; choose one, type a real quote.
 - Tick boxes leave items out of the totals; items sorted by amount.
