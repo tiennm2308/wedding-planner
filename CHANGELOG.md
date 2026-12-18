@@ -3,3 +3,10 @@
 ## [Unreleased]
 - 2026-12-18: Project created from the official Next.js `with-supabase` template; added AGENTS.md,
   CLAUDE.md, roadmap, backlog and docs; registered with the AI Software Factory.
+
+## 2026-12-18 — Planner UI v0.1 (local-first)
+- 12 modules + settings: dashboard, timeline (critical path, Gantt), budget (VND/JPY, dated manual FX, payments), guests (RSVP, seating), vendors (kanban), venues (weighted scoring), concept, wedding-day run-of-show, travel JP–VN, risks (5×5 matrix), e-invitation preview, post-wedding (gift ledger, thank-yous).
+- Setup wizard seeds an expert checklist, budget split, risk register and post-wedding checklist from templates (no real personal data).
+- Data stored in browser localStorage (`wedding-planner.v1`); JSON export/import. Supabase sync not wired yet.
+- Vitest unit tests for planner logic; ESLint ignores `.next/`.
+- UI strings are inline Vietnamese for now (i18n extraction is a follow-up).

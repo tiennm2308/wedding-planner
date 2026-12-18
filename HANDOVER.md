@@ -1,14 +1,12 @@
 # Handover
 
-_Last updated: 2026-12-18 (project setup)._
-
-## State
-- Unmodified `with-supabase` template (auth pages, protected route, shadcn/ui components).
-- No Supabase project connected yet (`.env.local` does not exist). The app shows the env-var warning.
-- No tests yet.
+## State (2026-12-18)
+- Planner UI v0.1 built directly (not via orchestrator tasks). `npm run lint`, `npm run typecheck`, `npm test` (12), `npm run build` all pass.
+- Local-first: all data in browser localStorage; backup via Settings → JSON.
+- Template auth pages (`app/auth`, `app/protected`) still present; `proxy.ts` skips auth without env vars.
 
 ## Next
-- Foundation tasks (see orchestrator queue), starting with app shell + i18n + test runner.
-
-## Known issues
-- `eslint-config-next` 15.x while `next` is `latest`: check lint compatibility in the first task.
+1. Supabase schema + RLS, auth, sync of the localStorage model (keep JSON import as migration path).
+2. Public e-invite page with per-guest RSVP link (needs server).
+3. Extract UI strings for i18n (vi/ja/en).
+4. Remove/adapt template auth pages.
