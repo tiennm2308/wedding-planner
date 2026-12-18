@@ -159,15 +159,15 @@ export const DECOR_BY_STYLE: Record<string, string[]> = {
 
 /** Photo suggestion topics: a styled search first, then the plain subject as fallback. */
 const STYLE_WORD: Record<string, string> = { classic: "elegant", modern: "minimalist", garden: "garden", vintage: "vintage", traditional: "red", wa: "japanese" };
-export function photoTopics(b: Brief): { key: string; label: string; q: string; base: string }[] {
+export function photoTopics(b: Brief): { key: string; label: string; q: string; base: string; cat?: string }[] {
   const w = STYLE_WORD[b.style] ?? "";
   const t = [
-    { key: "dress", label: "Váy cưới", base: "wedding dress" },
-    { key: "decor", label: "Trang trí tiệc", base: "wedding decoration" },
-    { key: "bouquet", label: "Hoa cầm tay", base: "bridal bouquet" },
-    { key: "cake", label: "Bánh cưới", base: "wedding cake" },
-  ];
-  if (b.country !== "JP") t.splice(1, 0, { key: "aodai", label: "Áo dài cưới", base: "ao dai" });
+    { key: "dress", label: "Váy cưới", base: "wedding dress", cat: "Wedding_dresses" },
+    { key: "decor", label: "Trang trí tiệc", base: "wedding decoration", cat: "Wedding_decorations" },
+    { key: "bouquet", label: "Hoa cầm tay", base: "bridal bouquet", cat: "Bridal_bouquets" },
+    { key: "cake", label: "Bánh cưới", base: "wedding cake", cat: "Wedding_cakes" },
+  ] as { key: string; label: string; base: string; cat?: string }[];
+  if (b.country !== "JP") t.splice(1, 0, { key: "aodai", label: "Áo dài cưới", base: "ao dai", cat: "Áo_dài" });
   if (b.ceremonies.includes("kyoshiki")) t.splice(1, 0, { key: "kimono", label: "Kimono cưới", base: "shiromuku" });
   return t.map((x) => ({ ...x, q: x.key === "aodai" || x.key === "kimono" ? `${x.base} wedding` : `${w} ${x.base}`.trim() }));
 }

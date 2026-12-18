@@ -133,7 +133,7 @@ async function openverse(topic: string, label: string, q: string, page: number):
 
 async function commons(topic: string, label: string, q: string, page: number): Promise<PhotoOption[]> {
   const qs = new URLSearchParams({
-    action: "query", generator: "search", gsrsearch: `filetype:bitmap ${q} -painting -drawing -engraving -illustration -book -catalog -journal -portrait`, gsrnamespace: "6", gsrlimit: "8",
+    action: "query", generator: "search", gsrsearch: `filetype:bitmap ${q} -painting -drawing -engraving -illustration -book -catalog -journal`, gsrnamespace: "6", gsrlimit: "8",
     gsroffset: String((page - 1) * 8), prop: "imageinfo", iiprop: "url|extmetadata", iiextmetadatafilter: "LicenseShortName|Artist",
     iiurlwidth: "480", format: "json", origin: "*",
   });
@@ -151,7 +151,10 @@ export async function findPhotos(brief: Brief, page = 1): Promise<Record<string,
   const out: Record<string, PhotoOption[]> = {};
   for (const t of photoTopics(brief)) { // one at a time: both services throttle anonymous bursts
     let list: PhotoOption[] = [];
-    for (const [src, q] of [[openverse, t.q], [commons, t.q], [openverse, t.base], [commons, t.base]] as const) {
+    // Commons is searched inside its wedding categories only, so results stay on topic.
+    const inCat = (extra: string) => (t.cat ? `incategory:"${t.cat}" ${extra}`.trim() : `${t.base} ${extra}`.trim());
+    const plan = [[openverse, t.q], [commons, inCat(t.q.replace(t.base, "").trim())], [commons, inCat("")], [openverse, t.base]] as const;
+    for (const [src, q] of plan) {
       if (list.length >= 4) break;
       try { list = [...list, ...(await src(t.key, t.label, q, page)).filter((o) => !list.some((x) => x.id === o.id))]; } catch { /* try the next source */ }
     }
