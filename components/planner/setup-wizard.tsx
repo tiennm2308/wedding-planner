@@ -1,4 +1,5 @@
 "use client";
+import { Logo } from "./logo";
 import { useState } from "react";
 import { Heart, Sparkles } from "lucide-react";
 import { setupWedding, uid, todayIso } from "@/lib/planner/logic";
@@ -39,10 +40,8 @@ export function SetupWizard({ onDone }: { onDone?: () => void }) {
   return (
     <div className="mx-auto max-w-2xl py-6">
       <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg">
-          <Heart className="animate-pulse" />
-        </div>
-        <h1 className="font-display text-4xl font-semibold shimmer-gold">Bắt đầu kế hoạch cưới</h1>
+        <div className="mx-auto mb-3 w-fit"><Logo size={64} /></div>
+        <h1 className="title-sparkle inline-block font-display text-4xl font-semibold shimmer-gold">Bắt đầu kế hoạch cưới</h1>
         <p className="mt-2 text-sm text-muted-foreground">5 bước, khoảng 2 phút. Mọi thông tin đều sửa được sau.</p>
       </div>
       <ol className="mb-6 flex items-center justify-between gap-1">

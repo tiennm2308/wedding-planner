@@ -80,3 +80,17 @@
 }
 @keyframes shimmer { 0% { background-position: 100% 0 } 60%, 100% { background-position: 0 0 } }
 @media (prefers-reduced-motion: reduce) { .shimmer-gold { animation: none } }
+
+/* Logo: twinkling sparkles, a light sweep across the tile, rings gently breathing */
+.logo-mark .sparkle { transform-box: fill-box; transform-origin: center; animation: twinkle 2.2s ease-in-out infinite; }
+.logo-mark .s2 { animation-delay: .7s; animation-duration: 1.9s; }
+.logo-mark .s3 { animation-delay: 1.3s; animation-duration: 2.6s; }
+.logo-mark .logo-shine { animation: sweep 4.5s ease-in-out infinite; }
+.logo-mark .logo-rings { transform-origin: 32px 36px; animation: breathe 4.5s ease-in-out infinite; }
+.logo-mark:hover .sparkle { animation-duration: .9s; }
+@keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1) rotate(0deg) } 50% { opacity: .15; transform: scale(.4) rotate(45deg) } }
+@keyframes sweep { 0%, 55% { transform: translateX(0) rotate(20deg) } 85%, 100% { transform: translateX(120px) rotate(20deg) } }
+@keyframes breathe { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.04) } }
+.title-sparkle { position: relative; }
+.title-sparkle::after { content: "✦"; position: absolute; top: -.35em; right: -.9em; font-size: .55em; color: hsl(38 60% 58%); animation: twinkle 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .logo-mark *, .title-sparkle::after { animation: none !important } }

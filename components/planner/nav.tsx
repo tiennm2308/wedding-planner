@@ -1,9 +1,10 @@
 "use client";
 import { SyncBadge } from "./sync-ui";
+import { Logo } from "./logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarHeart, CalendarRange, Wallet, Users, Store, Landmark, Palette, Clock, Plane, ShieldAlert,
+  CalendarRange, Wallet, Users, Store, Landmark, Palette, Clock, Plane, ShieldAlert,
   Mail, Gift, Settings, MoreHorizontal, LayoutDashboard,
 } from "lucide-react";
 import { useState } from "react";
@@ -42,8 +43,8 @@ export function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r bg-white/60 px-3 py-5 backdrop-blur lg:flex">
       <Link href="/dashboard" className="mb-5 flex items-center gap-2 px-2">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-foreground"><CalendarHeart size={18} /></span>
-        <span className="font-display text-xl font-semibold shimmer-gold">Wedding Planner</span>
+        <Logo size={38} />
+        <span className="title-sparkle font-display text-xl font-semibold shimmer-gold">Wedding Planner</span>
       </Link>
       <nav className="flex-1 space-y-4 overflow-y-auto">
         {NAV.map((g) => (
