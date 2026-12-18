@@ -20,6 +20,8 @@ flowchart LR
 |---|---|---|
 | Kế hoạch trọn gói (trang chủ) | `app/(app)/plan/page.tsx`, `components/planner/plan-builder.tsx` | Nhập vài điểm ở trên, bấm một nút, kết quả bên dưới: ai làm gì, liên hệ ai, bình quân bao nhiêu, hạn đặt, ảnh mẫu (ADR 0003) |
 | Tạo kế hoạch | `lib/planner/generate.ts`, `lib/planner/market.ts` (+ test) | Quy tắc thuần, offline; mục tự tạo có `auto: true`, mục người dùng sửa được giữ khi tạo lại |
+| Giá & tổng | `lib/planner/pricing.ts`, `lib/planner/plan-view.ts` (+ test) | Giá ước tính theo phân khúc cho từng nhà cung cấp; số tiền mỗi mục (hợp đồng > bên đã chọn > bình quân); mục bỏ tick không tính |
+| Bản in PDF | `app/print/page.tsx`, `components/planner/print-plan.tsx` | A4, in bằng "Lưu dưới dạng PDF" của trình duyệt |
 | Gợi ý trực tuyến | `lib/planner/discover.ts` (+ test) | Nominatim, Overpass (OSM), Openverse, Wikimedia Commons; chỉ gửi tên thành phố và từ khoá |
 | Trang chi tiết (13 module) | `app/(app)/<module>/page.tsx` | dashboard, timeline, budget, guests, vendors, venues, concept, wedding-day, travel, risks, invitation, post-wedding, settings |
 | Khung giao diện | `app/(app)/layout.tsx`, `components/planner/nav.tsx`, `setup-gate.tsx`, `setup-wizard.tsx`, `ui.tsx` | Sidebar trên desktop, thanh dưới trên mobile; chưa có hồ sơ thì chuyển về `/plan` |

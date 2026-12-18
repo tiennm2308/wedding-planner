@@ -28,3 +28,15 @@ each job, the usual cost, and 3–4 photo ideas per item, then adjust it.
 - Free services throttle; "Gợi ý khác" may need a retry later.
 - A reference JPY→VND rate is set only when the plan mixes currencies and the couple has not
   entered one; it is labelled and editable in Settings.
+
+## Update (same day): options, prices, totals, PDF
+- Up to 10 vendor options per item, most expensive first. OSM has no prices, so each option gets a
+  **segment estimate** (`lib/planner/pricing.ts`: hotel stars, chain brand, premium/budget words in
+  the name, distance to centre → a point in the need's market range). Always labelled "ước tính";
+  a real quote typed by the couple replaces it.
+- When Overpass is busy (often), discovery falls back to bounded keyword search on Nominatim
+  (one request per second for the whole app, shared queue), and also fills needs Overpass left empty.
+- Every item has a tick box; unticked items are left out of all totals (plan page, budget, PDF).
+- `/print`: an A4 document (cover, budget & vendors, options, timeline, run sheets, risks, style,
+  notes) printed with the browser's "Save as PDF", so Vietnamese/Japanese fonts render correctly
+  without a PDF library.

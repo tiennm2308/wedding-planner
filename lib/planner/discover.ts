@@ -1,7 +1,8 @@
 // Online suggestions, run in the browser only when the couple allows it.
 // What leaves the device: a city name + country code (Nominatim), coordinates + business categories
 // (Overpass / OpenStreetMap) and style keywords (Openverse). Never names, dates, budgets or guests.
-import { mapsSearchUrl, needsFor, photoTopics, type Need } from "./market";
+import { mapsSearchUrl, needsFor, photoTopics, quantity, type Need } from "./market";
+import { priceFor, segmentOf, segmentScore } from "./pricing";
 import { uid } from "./logic";
 import type { Brief, PhotoOption, Vendor } from "./types";
 
@@ -36,8 +37,9 @@ export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lo
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
-/** Turns raw OSM elements into up to `per` candidates for each need (nearest, contactable first). */
-export function pickCandidates(els: OsmEl[], needs: Need[], center: { lat: number; lon: number }, per = 3): Vendor[] {
+/** Turns raw OSM elements into up to `per` candidates for each need (nearest, contactable first),
+ * each with a segment-based price estimate when the brief is given. */
+export function pickCandidates(els: OsmEl[], needs: Need[], center: { lat: number; lon: number }, per = 10, brief?: Brief): Vendor[] {
   const matchers = needs.map((n) => ({ n, m: (n.osm ?? []).map(selectorMatcher) }));
   const buckets = new Map<string, { v: Vendor; score: number }[]>();
   const seen = new Set<string>();
@@ -53,11 +55,13 @@ export function pickCandidates(els: OsmEl[], needs: Need[], center: { lat: numbe
     seen.add(key);
     const phone = t.phone || t["contact:phone"] || t.mobile || t["contact:mobile"] || "";
     const website = t.website || t["contact:website"] || t["contact:facebook"] || t.url || "";
-    const address = [t["addr:housenumber"], t["addr:street"], t["addr:district"] || t["addr:suburb"], t["addr:city"]].filter(Boolean).join(", ");
+    const address = t["addr:full"] || [t["addr:housenumber"], t["addr:street"], t["addr:district"] || t["addr:suburb"], t["addr:city"]].filter(Boolean).join(", ");
     const km = Math.round(distanceKm(center, pos) * 10) / 10;
+    const seg = segmentScore(t, km);
+    const estimate = brief ? priceFor(hit.n, quantity(hit.n, brief), seg.score) : undefined;
     const v: Vendor = {
       id: uid(), type: hit.n.label, name, contact: phone, phone, website, address, need: hit.n.key, source: "osm", auto: true,
-      distanceKm: km, status: "research", quote: 0, currency: hit.n.currency, rating: 0, contractUrl: "",
+      distanceKm: km, estimate, segment: segmentOf(seg.score), why: seg.why.join(", "), status: "research", quote: 0, currency: hit.n.currency, rating: 0, contractUrl: "",
       mapUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`, notes: "Tìm thấy trên OpenStreetMap, hãy gọi xác nhận còn hoạt động.",
     };
     const score = km - (phone ? 3 : 0) - (website ? 2 : 0);
@@ -77,9 +81,17 @@ async function fetchJson(url: string, init?: RequestInit, ms = 30000) {
   } finally { clearTimeout(timer); }
 }
 
+// Nominatim usage policy: at most one request per second for the whole app.
+let nomChain: Promise<unknown> = Promise.resolve();
+function nominatim<T>(params: URLSearchParams): Promise<T> {
+  const run = nomChain.then(() => fetchJson(`${NOMINATIM}?${params}`, undefined, 15000) as Promise<T>);
+  nomChain = run.catch(() => undefined).then(() => new Promise((r) => setTimeout(r, 1100)));
+  return run;
+}
+
 export async function geocode(city: string, country: "VN" | "JP") {
   const q = new URLSearchParams({ q: city, format: "jsonv2", limit: "1", countrycodes: country.toLowerCase(), "accept-language": "vi" });
-  const list = (await fetchJson(`${NOMINATIM}?${q}`)) as { lat: string; lon: string; display_name: string }[];
+  const list = await nominatim<{ lat: string; lon: string; display_name: string }[]>(q);
   if (!list.length) throw new Error(`Không tìm thấy "${city}" trên bản đồ`);
   return { lat: Number(list[0].lat), lon: Number(list[0].lon), label: list[0].display_name };
 }
@@ -92,26 +104,56 @@ export function bboxAround(c: { lat: number; lon: number }, km: number) {
 }
 
 export function overpassQuery(sels: string[], bbox: string) {
-  return `[out:json][timeout:25][bbox:${bbox}];(${sels.map((s) => `${toOverpass(s)};`).join("")});out center tags 500;`;
+  return `[out:json][timeout:25][bbox:${bbox}];(${sels.map((s) => `${toOverpass(s)};`).join("")});out center tags 2000;`;
 }
 
-export async function findVendors(brief: Brief, country: "VN" | "JP", city: string, km = 8) {
+interface NomResult { osm_type: string; osm_id: number; lat: string; lon: string; name: string; display_name: string; category: string; type: string; extratags?: Tags | null }
+const NOT_A_VENDOR = /^(swimming_pool|studio|attraction|bus_stop|station|school|university|hospital|clinic|pharmacy|parking|park|administrative|residential|road|street|place_of_worship|memorial|monument|artwork|museum|shrine|viewpoint|information|toilets|yes_memorial)$/;
+
+/** Fallback: keyword search bounded to the city box (Nominatim allows ~1 request/second). */
+export async function nominatimVendors(needs: Need[], center: { lat: number; lon: number }, km: number, brief?: Brief, onlyEmpty?: Set<string>) {
+  const [s, w, n, e] = bboxAround(center, km).split(",");
+  const els: { need: Need; el: OsmEl }[] = [];
+  for (const need of needs) {
+    if (onlyEmpty && !onlyEmpty.has(need.key)) continue;
+    for (const kw of (need.keywords ?? []).slice(0, onlyEmpty ? 1 : 2)) {
+      const q = new URLSearchParams({ q: kw, format: "jsonv2", limit: "30", extratags: "1", bounded: "1", viewbox: `${w},${n},${e},${s}` });
+      try {
+        const list = await nominatim<NomResult[]>(q);
+        for (const r of list) {
+          if (!r.name || NOT_A_VENDOR.test(r.type) || r.category === "historic" || r.category === "tourism" && need.key !== "travel" && r.type !== "hotel") continue;
+          els.push({ need, el: { type: r.osm_type, id: r.osm_id, lat: Number(r.lat), lon: Number(r.lon),
+            tags: { ...(r.extratags ?? {}), name: r.name, [r.category]: r.type, "addr:full": r.display_name.split(",").map((x) => x.trim()).filter((x) => x && x !== r.name).slice(0, 3).join(", ") } } });
+        }
+      } catch { /* keep going with the next keyword */ }
+    }
+  }
+  // Each keyword is need-specific, so classify by the keyword's need, not by tags.
+  return needs.flatMap((need) => pickCandidates(els.filter((x) => x.need === need).map((x) => x.el), [{ ...need, osm: ['nwr["name"~"."]'] }], center, 10, brief));
+}
+
+export async function findVendors(brief: Brief, country: "VN" | "JP", city: string, km = 10) {
   const center = await geocode(city, country);
   const needs = needsFor(brief).filter((n) => n.country === country || (n.key === "travel" && country === "VN"));
   const sels = [...new Set(needs.flatMap((n) => n.osm ?? []))];
   const query = overpassQuery(sels, bboxAround(center, km));
-  let lastErr: unknown;
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  for (const [round, ep] of [...OVERPASS.map((e) => [0, e] as const), [1, OVERPASS[0]] as const]) {
-    if (round > 0) await sleep(2500);
+  let vendors: Vendor[] | null = null;
+  for (const ep of OVERPASS) {
     try {
-      const json = (await fetchJson(ep, { method: "POST", body: new URLSearchParams({ data: query }) }, 35000)) as { elements?: OsmEl[]; remark?: string };
-      if (!json.elements?.length && json.remark) throw new Error("Máy chủ bản đồ quá tải");
-      return { center, vendors: pickCandidates(json.elements ?? [], needs, center) };
-    } catch (e) { lastErr = e; }
+      const json = (await fetchJson(ep, { method: "POST", body: new URLSearchParams({ data: query }) }, 30000)) as { elements?: OsmEl[]; remark?: string };
+      if (!json.elements?.length && json.remark) throw new Error("busy");
+      vendors = pickCandidates(json.elements ?? [], needs, center, 10, brief);
+      break;
+    } catch { /* next instance */ }
   }
-  throw new Error(lastErr instanceof Error && /HTTP (429|502|504)|quá tải|abort/i.test(lastErr.message)
-    ? "Máy chủ bản đồ miễn phí đang bận, thử lại sau ít phút" : "Không kết nối được OpenStreetMap");
+  // Overpass busy → search by keyword for every need; otherwise fill only the needs it left empty.
+  const empty = vendors ? new Set(needs.filter((n) => !vendors!.some((v) => v.need === n.key)).map((n) => n.key)) : undefined;
+  if (!vendors || empty!.size) {
+    const extra = await nominatimVendors(needs, center, km, brief, empty);
+    const seen = new Set((vendors ?? []).map((v) => `${v.need}|${v.name}`));
+    vendors = [...(vendors ?? []), ...extra.filter((v) => !seen.has(`${v.need}|${v.name}`))];
+  }
+  return { center, vendors, source: empty ? "overpass" : "nominatim" };
 }
 
 interface OvResult { id: string; title?: string; creator?: string; license: string; license_version?: string; thumbnail?: string; url: string; foreign_landing_url?: string }

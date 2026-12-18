@@ -74,6 +74,7 @@ export function budgetSummary(items: BudgetItem[], profile: WeddingProfile | nul
   let estimate = 0, committed = 0, paid = 0, outstanding = 0, unconverted = 0;
   const byCategory: Record<string, { estimate: number; committed: number; paid: number }> = {};
   for (const b of items) {
+    if (b.included === false) continue; // unticked on the plan page
     const c = (n: number) => convert(n, b.currency, cur, profile?.fx ?? null);
     const e = c(b.estimate), m = c(committedOf(b)), p = c(paidOf(b)), o = c(outstandingOf(b));
     if (e === null || m === null || p === null || o === null) { unconverted++; continue; }

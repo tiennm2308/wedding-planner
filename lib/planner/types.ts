@@ -30,6 +30,7 @@ export interface BudgetItem {
   id: string; category: string; name: string; currency: Currency;
   estimate: number; contract: number; vendorId: string | null; payments: Payment[]; notes: string;
   need?: string; low?: number; high?: number; auto?: boolean;
+  included?: boolean; // false = left out of the total (unticked on the plan page)
 }
 
 export interface Guest {
@@ -47,6 +48,7 @@ export interface Vendor {
   // Filled by the plan generator / public-map discovery (all optional for older data)
   need?: string; phone?: string; website?: string; address?: string; mapUrl?: string;
   source?: "osm" | "manual"; distanceKm?: number; auto?: boolean;
+  estimate?: number; segment?: "high" | "mid" | "low"; why?: string; // segment-based estimate (not a quote)
 }
 
 export interface Venue {

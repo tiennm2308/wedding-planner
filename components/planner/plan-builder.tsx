@@ -4,16 +4,18 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Check, ChevronDown, ExternalLink, Globe, Loader2, MapPin, Pencil, Phone, RefreshCw, Search, Sparkles, Wand2,
+  Check, ChevronDown, ExternalLink, FileDown, Globe, Loader2, MapPin, Pencil, Phone, RefreshCw, Search, Sparkles, Wand2,
 } from "lucide-react";
 import { update, usePlanner, patch } from "@/lib/planner/store";
 import { briefFromProfile, briefProblems, defaultBrief, generatePlan, needDeadline } from "@/lib/planner/generate";
 import { NEEDS, PRIORITIES, STYLES, mapsSearchUrl, photoTopics, type Need } from "@/lib/planner/market";
 import { findPhotos, findVendors } from "@/lib/planner/discover";
-import { convert, countdown, daysBetween, fmtDate, fmtMoney, todayIso } from "@/lib/planner/logic";
+import { countdown, daysBetween, fmtDate, fmtMoney, todayIso } from "@/lib/planner/logic";
 import { CEREMONY_KINDS } from "@/lib/planner/templates";
 import type { Brief, BudgetItem, Currency, PlannerData, Vendor } from "@/lib/planner/types";
 import { Chip, Field, NumberInput } from "./ui";
+import { itemAmount, optionsFor, planTotals, sortedItems, vendorPrice } from "@/lib/planner/plan-view";
+import { SEGMENT_LABEL } from "@/lib/planner/pricing";
 import { Logo } from "./logo";
 
 type StepState = "wait" | "run" | "ok" | "fail";
@@ -24,21 +26,17 @@ export function PlanBuilder() {
   const initial = data.brief ?? (data.profile ? briefFromProfile(data.profile) : defaultBrief());
   const [b, setB] = useState<Brief>(initial);
   const [online, setOnline] = useState(true);
-  const [editing, setEditing] = useState(!data.brief && !data.profile);
+  // A plan made with the old wizard has no brief yet: open the form so one click upgrades it.
+  const [editing, setEditing] = useState(!data.brief);
   const [steps, setSteps] = useState<Step[] | null>(null);
   const busy = steps?.some((s) => s.state === "run" || s.state === "wait") ?? false;
   const problems = briefProblems(b);
 
   async function run() {
     const today = todayIso(b.country === "JP" ? "Asia/Tokyo" : "Asia/Ho_Chi_Minh");
-    const cities: { country: "VN" | "JP"; city: string }[] = [];
-    if (b.country !== "JP") cities.push({ country: "VN", city: b.cityVN.trim() });
-    if (b.country !== "VN") cities.push({ country: "JP", city: b.cityJP.trim() });
     const list: Step[] = [
       { label: "Lập lộ trình việc cần làm theo ngày cưới", state: "run" },
       { label: "Tính chi phí bình quân từng hạng mục", state: "wait" },
-      ...(online ? cities.map((c) => ({ label: `Tìm nhà cung cấp quanh ${c.city}`, state: "wait" as StepState })) : []),
-      ...(online ? [{ label: "Chọn 3–4 ảnh mẫu cho từng mục", state: "wait" as StepState }] : []),
     ];
     const set = (i: number, state: StepState, note?: string) => { list[i] = { ...list[i], state, note }; setSteps([...list]); };
     setSteps([...list]);
@@ -47,32 +45,12 @@ export function PlanBuilder() {
     set(0, "ok", `${taskCount} việc`);
     set(1, "ok", `${NEEDS.filter((n) => n.when(b)).length} hạng mục`);
     setEditing(false);
-    if (!online) return;
-    // Map search per city and photo search run side by side (different free services).
-    const discovery: NonNullable<PlannerData["suggestions"]>["discovery"] = [];
-    const pIdx = list.length - 1;
-    const vendorJobs = cities.map(async ({ country, city }, i) => {
-      const idx = 2 + i;
-      set(idx, "run");
-      try {
-        const { vendors } = await findVendors(b, country, city);
-        update((d) => mergeVendors(d, vendors, country));
-        set(idx, vendors.length ? "ok" : "fail", vendors.length ? `${vendors.length} gợi ý` : "bản đồ chưa có dữ liệu");
-        discovery.push({ city, at: new Date().toISOString(), status: vendors.length ? "ok" : "partial", note: `${vendors.length} gợi ý` });
-      } catch (e) {
-        set(idx, "fail", e instanceof Error ? e.message : "lỗi mạng");
-        discovery.push({ city, at: new Date().toISOString(), status: "failed", note: "Không tải được bản đồ" });
-      }
-    });
-    const photoJob = (async () => {
-      set(pIdx, "run");
-      const photos = await findPhotos(b);
-      const n = Object.values(photos).reduce((sum, x) => sum + x.length, 0);
-      update((d) => ({ ...d, suggestions: { generatedAt: new Date().toISOString(), photos, picked: d.suggestions?.picked ?? {}, discovery: d.suggestions?.discovery ?? [] } }));
-      set(pIdx, n ? "ok" : "fail", n ? `${n} ảnh` : "dịch vụ ảnh đang bận, bấm \"Gợi ý khác\" sau");
-    })();
-    await Promise.all([...vendorJobs, photoJob]);
-    update((d) => (d.suggestions ? { ...d, suggestions: { ...d.suggestions, discovery } } : d));
+    if (online) await discover(b, list, setSteps, true);
+  }
+
+  async function refind() {
+    if (!data.brief) return;
+    await discover(data.brief, [], setSteps, false);
   }
 
   return (
@@ -84,8 +62,16 @@ export function PlanBuilder() {
             <h1 className="title-sparkle inline-block font-display text-2xl font-semibold shimmer-gold sm:text-3xl">Kế hoạch cưới trọn gói</h1>
             <p className="text-sm text-muted-foreground">Trả lời vài câu, app tự lên lộ trình, tìm nhà cung cấp, ước tính chi phí và gợi ý ảnh mẫu.</p>
           </div>
-          {!editing && <button className="btn-ghost" onClick={() => setEditing(true)}><Pencil size={15} /> Sửa thông tin</button>}
+          {!editing && data.brief && <>
+            <Link className="btn-primary" href="/print" target="_blank"><FileDown size={15} /> Xuất PDF</Link>
+            <button className="btn-ghost" onClick={() => setEditing(true)}><Pencil size={15} /> Sửa thông tin</button>
+          </>}
         </div>
+        {data.profile && !data.brief && (
+          <div className="border-b bg-amber-50 px-5 py-3 text-sm text-amber-900">
+            Kế hoạch hiện tại được tạo bằng bản cũ nên chưa có bảng nhà cung cấp và giá. Kiểm tra thông tin bên dưới rồi bấm <b>Cập nhật kế hoạch</b>. Những gì bạn đã sửa vẫn được giữ.
+          </div>
+        )}
         {editing ? (
           <BriefForm b={b} setB={setB} online={online} setOnline={setOnline} problems={problems} busy={busy}
             hasPlan={!!data.profile} onRun={run} />
@@ -94,9 +80,45 @@ export function PlanBuilder() {
         )}
         {steps && <Progress steps={steps} />}
       </section>
-      {data.profile && data.brief && <PlanResult data={data} />}
+      {data.profile && data.brief && <PlanResult data={data} onRefind={refind} busy={busy} />}
     </div>
   );
+}
+
+/** Map search per city and photo search, side by side (different free services). */
+async function discover(b: Brief, list: Step[], setSteps: (s: Step[]) => void, photos: boolean) {
+  const cities: { country: "VN" | "JP"; city: string }[] = [];
+  if (b.country !== "JP") cities.push({ country: "VN", city: b.cityVN.trim() });
+  if (b.country !== "VN") cities.push({ country: "JP", city: b.cityJP.trim() });
+  const base = list.length;
+  cities.forEach((c) => list.push({ label: `Tìm nhà cung cấp quanh ${c.city}`, state: "wait" }));
+  if (photos) list.push({ label: "Chọn 3–4 ảnh mẫu cho từng mục", state: "wait" });
+  const set = (i: number, state: StepState, note?: string) => { list[i] = { ...list[i], state, note }; setSteps([...list]); };
+  setSteps([...list]);
+  const discovery: NonNullable<PlannerData["suggestions"]>["discovery"] = [];
+  const vendorJobs = cities.map(async ({ country, city }, i) => {
+    const idx = base + i;
+    set(idx, "run");
+    try {
+      const { vendors } = await findVendors(b, country, city);
+      update((d) => mergeVendors(d, vendors, country));
+      set(idx, vendors.length ? "ok" : "fail", vendors.length ? `${vendors.length} nhà cung cấp` : "bản đồ chưa có dữ liệu");
+      discovery.push({ city, at: new Date().toISOString(), status: vendors.length ? "ok" : "partial", note: `${vendors.length} gợi ý` });
+    } catch (e) {
+      set(idx, "fail", e instanceof Error ? e.message : "lỗi mạng");
+      discovery.push({ city, at: new Date().toISOString(), status: "failed", note: "Không tải được bản đồ" });
+    }
+  });
+  const photoJob = photos ? (async () => {
+    const pIdx = list.length - 1;
+    set(pIdx, "run");
+    const found = await findPhotos(b);
+    const n = Object.values(found).reduce((sum, x) => sum + x.length, 0);
+    update((d) => ({ ...d, suggestions: { generatedAt: new Date().toISOString(), photos: found, picked: d.suggestions?.picked ?? {}, discovery: d.suggestions?.discovery ?? [] } }));
+    set(pIdx, n ? "ok" : "fail", n ? `${n} ảnh` : "dịch vụ ảnh đang bận, bấm \"Gợi ý khác\" sau");
+  })() : Promise.resolve();
+  await Promise.all([...vendorJobs, photoJob]);
+  update((d) => ({ ...d, suggestions: { generatedAt: d.suggestions?.generatedAt ?? new Date().toISOString(), photos: d.suggestions?.photos ?? {}, picked: d.suggestions?.picked ?? {}, discovery } }));
 }
 
 function mergeVendors(d: PlannerData, found: Vendor[], country: "VN" | "JP"): PlannerData {
@@ -244,44 +266,42 @@ function Progress({ steps }: { steps: Step[] }) {
 }
 
 // ---------------------------------------------------------------- result
-function PlanResult({ data }: { data: PlannerData }) {
+function PlanResult({ data, onRefind, busy }: { data: PlannerData; onRefind: () => void; busy: boolean }) {
   const p = data.profile!, b = data.brief!;
   const today = todayIso(p.timezone);
   const cd = countdown(p.weddingDate, new Date(), p.timezone);
-  const rows = useMemo(() => data.budget.filter((x) => x.need && x.need !== "contingency"), [data.budget]);
-  const toCur = (amount: number, cur: Currency) => convert(amount, cur, b.currency, p.fx);
-  const sum = (f: (x: BudgetItem) => number) => data.budget.reduce((s, x) => s + (toCur(f(x), x.currency) ?? 0), 0);
-  const total = sum((x) => (x.contract > 0 ? x.contract : x.estimate));
-  const low = sum((x) => x.low ?? x.estimate), high = sum((x) => x.high ?? x.estimate);
+  const rows = useMemo(() => sortedItems(data, b.currency), [data, b.currency]);
+  const t = planTotals(data, b.currency);
   const found = data.vendors.filter((v) => v.source === "osm").length;
-  const next = data.tasks.filter((t) => t.status !== "done").sort((a, c) => a.dueDate.localeCompare(c.dueDate)).slice(0, 6);
+  const next = data.tasks.filter((x) => x.status !== "done").sort((a, c) => a.dueDate.localeCompare(c.dueDate)).slice(0, 6);
+  const over = b.budget > 0 && t.included > b.budget;
 
   return (
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Còn lại" value={cd.past ? "Đã qua" : `${cd.days} ngày`} hint={fmtDate(p.weddingDate)} />
-        <Tile label="Tổng chi phí ước tính" value={fmtMoney(total, b.currency, true)} hint={`Khoảng ${fmtMoney(low, b.currency, true)} – ${fmtMoney(high, b.currency, true)}`}
-          tone={b.budget > 0 && total > b.budget ? "warn" : "default"} />
-        <Tile label="So với ngân sách" value={b.budget > 0 ? `${Math.round((100 * total) / b.budget)}%` : "Chưa đặt"}
-          hint={b.budget > 0 ? (total > b.budget ? `Vượt ${fmtMoney(total - b.budget, b.currency, true)}` : `Còn dư ${fmtMoney(b.budget - total, b.currency, true)}`) : "Theo giá thị trường"}
-          tone={b.budget > 0 && total > b.budget ? "warn" : "good"} />
-        <Tile label="Nhà cung cấp gợi ý" value={String(found)} hint={`cho ${rows.length} hạng mục`} />
+        <Tile label="Tổng các mục đã tick" value={fmtMoney(t.included, b.currency, true)}
+          hint={t.excluded > 0 ? `Đã bỏ ra ${fmtMoney(t.excluded, b.currency, true)}` : `Khoảng ${fmtMoney(t.low, b.currency, true)} – ${fmtMoney(t.high, b.currency, true)}`} tone={over ? "warn" : "default"} />
+        <Tile label="So với ngân sách" value={b.budget > 0 ? `${Math.round((100 * t.included) / b.budget)}%` : "Chưa đặt"}
+          hint={b.budget > 0 ? (over ? `Vượt ${fmtMoney(t.included - b.budget, b.currency, true)}` : `Còn dư ${fmtMoney(b.budget - t.included, b.currency, true)}`) : "Theo giá thị trường"}
+          tone={over ? "warn" : "good"} />
+        <Tile label="Nhà cung cấp tìm được" value={String(found)} hint={found ? `cho ${rows.length} hạng mục` : "Bấm \"Tìm nhà cung cấp\""} />
       </div>
 
-      <VendorTable data={data} rows={rows} today={today} />
+      <VendorTable data={data} rows={rows} today={today} onRefind={onRefind} busy={busy} />
       <PhotoIdeas data={data} />
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="card-soft p-5">
           <SectionHead title="Việc cần làm sớm nhất" href="/timeline" link="Toàn bộ lộ trình" />
           <ul className="divide-y">
-            {next.map((t) => {
-              const d = daysBetween(today, t.dueDate);
+            {next.map((x) => {
+              const d = daysBetween(today, x.dueDate);
               return (
-                <li key={t.id} className="flex items-start gap-3 py-2.5">
-                  <input type="checkbox" className="mt-1" checked={t.status === "done"} onChange={() => patch("tasks", t.id, { status: "done" })} aria-label={`Xong: ${t.title}`} />
-                  <div className="min-w-0 flex-1"><div className="text-sm font-medium">{t.title}</div><div className="line-clamp-2 text-xs text-muted-foreground">{t.detail}</div></div>
-                  <Chip tone={d < 0 ? "bad" : d <= 14 ? "warn" : "default"}>{d < 0 ? `trễ ${-d} ngày` : d === 0 ? "hôm nay" : fmtDate(t.dueDate)}</Chip>
+                <li key={x.id} className="flex items-start gap-3 py-2.5">
+                  <input type="checkbox" className="mt-1" checked={x.status === "done"} onChange={() => patch("tasks", x.id, { status: "done" })} aria-label={`Xong: ${x.title}`} />
+                  <div className="min-w-0 flex-1"><div className="text-sm font-medium">{x.title}</div><div className="line-clamp-2 text-xs text-muted-foreground">{x.detail}</div></div>
+                  <Chip tone={d < 0 ? "bad" : d <= 14 ? "warn" : "default"}>{d < 0 ? `trễ ${-d} ngày` : d === 0 ? "hôm nay" : fmtDate(x.dueDate)}</Chip>
                 </li>
               );
             })}
@@ -330,34 +350,41 @@ function SectionHead({ title, href, link }: { title: string; href?: string; link
 }
 
 // ------------------------------------------------------ vendors & costs
-function VendorTable({ data, rows, today }: { data: PlannerData; rows: BudgetItem[]; today: string }) {
+const SEG_TONE = { high: "gold", mid: "default", low: "good" } as const;
+
+function VendorTable({ data, rows, today, onRefind, busy }: { data: PlannerData; rows: BudgetItem[]; today: string; onRefind: () => void; busy: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const b = data.brief!, p = data.profile!;
+  const allOn = rows.every((r) => r.included !== false);
   return (
     <section className="card-soft overflow-hidden">
-      <div className="flex flex-wrap items-end justify-between gap-2 px-5 pt-5">
-        <div>
-          <h2 className="font-display text-xl font-semibold">Ai làm gì, liên hệ ai, bao nhiêu tiền</h2>
-          <p className="text-xs text-muted-foreground">Bấm vào một dòng để xem nhà cung cấp gợi ý, câu hỏi nên hỏi và sửa số tiền. Giá là mức tham khảo thị trường, không phải báo giá.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5">
+        <div className="min-w-0">
+          <h2 className="font-display text-xl font-semibold">Hạng mục, nhà cung cấp & giá</h2>
+          <p className="text-xs text-muted-foreground">Bỏ tick để loại một mục khỏi tổng tiền. Bấm vào dòng để xem tối đa 10 phương án (giá cao → thấp) và chọn bên làm.</p>
         </div>
-        <Link href="/budget" className="text-xs font-medium text-primary hover:underline">Ngân sách chi tiết →</Link>
+        <div className="flex gap-2">
+          <button className="btn-ghost" disabled={busy} onClick={onRefind}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Tìm nhà cung cấp</button>
+          <Link href="/budget" className="btn-ghost">Ngân sách chi tiết</Link>
+        </div>
       </div>
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-3">
         <table className="w-full text-sm">
           <thead className="hidden bg-secondary/50 text-left text-xs text-muted-foreground md:table-header-group">
-            <tr><th className="px-5 py-2 font-medium">Hạng mục</th><th className="px-3 py-2 font-medium">Liên hệ ai</th><th className="px-3 py-2 font-medium">Bên nào làm</th>
-              <th className="px-3 py-2 text-right font-medium">Bình quân</th><th className="px-3 py-2 font-medium">Đặt trước</th><th className="w-8" /></tr>
+            <tr>
+              <th className="w-10 py-2 pl-5"><input type="checkbox" aria-label="Chọn tất cả" checked={allOn}
+                onChange={() => rows.forEach((r) => patch("budget", r.id, { included: !allOn }))} /></th>
+              <th className="px-3 py-2 font-medium">Hạng mục</th><th className="px-3 py-2 font-medium">Bên làm</th>
+              <th className="px-3 py-2 text-right font-medium">Số tiền</th><th className="px-3 py-2 font-medium">Đặt trước</th><th className="w-8" />
+            </tr>
           </thead>
           <tbody>
             {rows.map((row) => {
               const need = NEEDS.find((n) => n.key === row.need);
-              const cands = data.vendors.filter((v) => v.need === row.need);
-              const chosen = data.vendors.find((v) => v.id === row.vendorId);
-              const deadline = need ? needDeadline(need, p.weddingDate, today) : "";
               const isOpen = open === row.id;
               return (
-                <RowGroup key={row.id} row={row} need={need} cands={cands} chosen={chosen} deadline={deadline} today={today}
-                  isOpen={isOpen} onToggle={() => setOpen(isOpen ? null : row.id)} brief={b} />
+                <RowGroup key={row.id} row={row} need={need} vendors={data.vendors} deadline={need ? needDeadline(need, p.weddingDate, today) : ""}
+                  today={today} isOpen={isOpen} onToggle={() => setOpen(isOpen ? null : row.id)} brief={b} />
               );
             })}
           </tbody>
@@ -367,64 +394,73 @@ function VendorTable({ data, rows, today }: { data: PlannerData; rows: BudgetIte
   );
 }
 
-function RowGroup({ row, need, cands, chosen, deadline, today, isOpen, onToggle, brief }: {
-  row: BudgetItem; need?: Need; cands: Vendor[]; chosen?: Vendor; deadline: string; today: string; isOpen: boolean; onToggle: () => void; brief: Brief;
+function RowGroup({ row, need, vendors, deadline, today, isOpen, onToggle, brief }: {
+  row: BudgetItem; need?: Need; vendors: Vendor[]; deadline: string; today: string; isOpen: boolean; onToggle: () => void; brief: Brief;
 }) {
   const city = need?.country === "JP" ? brief.cityJP : brief.cityVN;
   const days = deadline ? daysBetween(today, deadline) : 0;
-  const amount = row.contract > 0 ? row.contract : row.estimate;
+  const options = optionsFor(vendors, row.need);
+  const chosen = vendors.find((v) => v.id === row.vendorId);
+  const { amount, basis } = itemAmount(row, vendors);
+  const on = row.included !== false;
   return (
     <>
       <tr onClick={onToggle} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
         tabIndex={0} role="button" aria-expanded={isOpen}
-        className={`grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 border-t px-5 py-3 transition hover:bg-secondary/40 md:table-row md:px-0 md:py-0 ${isOpen ? "bg-secondary/50" : ""}`}>
-        <td className="md:px-5 md:py-3">
-          <div className="font-medium">{row.name}</div>
-          <div className="text-xs text-muted-foreground">{row.category}{row.auto === false && <span className="ml-1.5 text-primary">· của bạn</span>}</div>
+        className={`grid cursor-pointer grid-cols-[auto_1fr_auto] items-start gap-x-3 border-t px-5 py-3 transition hover:bg-secondary/40 md:table-row md:px-0 md:py-0 ${isOpen ? "bg-secondary/50" : ""} ${on ? "" : "opacity-50"}`}>
+        <td className="pt-0.5 md:py-3 md:pl-5" onClick={(e) => e.stopPropagation()}>
+          <input type="checkbox" checked={on} aria-label={`Tính ${row.name} vào tổng`} onChange={() => patch("budget", row.id, { included: !on })} />
         </td>
-        <td className="hidden text-xs md:table-cell md:px-3 md:py-3">{need?.who ?? "—"}</td>
-        <td className="col-span-2 row-start-2 mt-1 text-xs md:col-span-1 md:row-start-auto md:mt-0 md:px-3 md:py-3 md:text-sm">
+        <td className="md:px-3 md:py-3">
+          <div className={`font-medium ${on ? "" : "line-through"}`}>{row.name}</div>
+          <div className="text-xs text-muted-foreground">{need?.who ?? row.category}</div>
+        </td>
+        <td className="col-span-2 col-start-2 row-start-2 mt-1 text-xs md:col-span-1 md:col-start-auto md:row-start-auto md:mt-0 md:px-3 md:py-3 md:text-sm">
           {chosen ? <span className="font-medium text-emerald-700"><Check size={13} className="mr-1 inline" />{chosen.name}</span>
-            : cands.length ? <span>{cands[0].name}{cands.length > 1 && <span className="text-muted-foreground"> + {cands.length - 1} gợi ý khác</span>}</span>
+            : options.length ? <span className="text-muted-foreground">Chưa chọn · <span className="text-foreground">{options.length} phương án</span></span>
               : <span className="text-muted-foreground">Chưa có gợi ý · tìm trên Maps</span>}
         </td>
         <td className="text-right md:px-3 md:py-3">
           <div className="font-semibold tabular-nums">{fmtMoney(amount, row.currency, true)}</div>
-          {row.low !== undefined && row.contract === 0 && <div className="text-[11px] text-muted-foreground">{fmtMoney(row.low, row.currency, true)}–{fmtMoney(row.high ?? row.low, row.currency, true)}</div>}
+          <div className="text-[11px] text-muted-foreground">{basis === "contract" ? "hợp đồng" : basis === "vendor" ? (chosen && chosen.quote > 0 ? "báo giá" : "ước tính bên đã chọn") : "bình quân thị trường"}</div>
         </td>
         <td className="hidden md:table-cell md:px-3 md:py-3">{deadline && <Chip tone={days <= 0 ? "bad" : days <= 30 ? "warn" : "default"}>{days <= 0 ? "Ngay bây giờ" : fmtDate(deadline)}</Chip>}</td>
         <td className="hidden pr-4 md:table-cell"><ChevronDown size={16} className={`transition ${isOpen ? "rotate-180" : ""}`} /></td>
       </tr>
       {isOpen && (
         <tr className="block border-t bg-secondary/25 md:table-row">
-          <td colSpan={6} className="block px-5 py-4 md:table-cell">
-            <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-              <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nhà cung cấp gợi ý gần {city}</div>
-                {cands.length === 0 && <p className="text-sm text-muted-foreground">Bản đồ mở chưa có dữ liệu cho hạng mục này. Tìm nhanh trên Google Maps bên dưới, rồi thêm vào trang Nhà cung cấp.</p>}
-                {cands.map((v) => <Candidate key={v.id} v={v} chosen={chosen?.id === v.id} row={row} />)}
+          <td colSpan={6} className="block px-4 py-4 md:table-cell md:px-5">
+            <div className="grid gap-5 xl:grid-cols-[1.7fr_1fr]">
+              <div>
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{options.length} phương án gần {city} · giá cao → thấp</div>
+                  {row.low !== undefined && <div className="text-xs text-muted-foreground">Thị trường: {fmtMoney(row.low, row.currency, true)} – {fmtMoney(row.high ?? row.low, row.currency, true)}</div>}
+                </div>
+                {options.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Bản đồ mở chưa có dữ liệu cho mục này. Bấm &quot;Tìm nhà cung cấp&quot; ở trên, hoặc tìm trên Google Maps.</p>
+                ) : (
+                  <ol className="divide-y overflow-hidden rounded-xl border bg-white/90">
+                    {options.map((v, i) => <OptionRow key={v.id} v={v} rank={i + 1} chosen={chosen?.id === v.id} row={row} />)}
+                  </ol>
+                )}
                 {need && (
-                  <a className="btn-ghost w-full sm:w-auto" href={mapsSearchUrl(need.search, city)} target="_blank" rel="noopener noreferrer">
+                  <a className="btn-ghost mt-2 w-full sm:w-auto" href={mapsSearchUrl(need.search, city)} target="_blank" rel="noopener noreferrer">
                     <Search size={14} /> Tìm thêm &quot;{need.search}&quot; trên Google Maps <ExternalLink size={12} />
                   </a>
                 )}
               </div>
               <div className="space-y-3">
-                <div>
-                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Liên hệ</div>
-                  <p className="text-sm">{need?.who}</p>
-                </div>
                 {need && (
                   <div>
-                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nên hỏi</div>
+                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Khi gọi, nên hỏi</div>
                     <ul className="list-disc space-y-1 pl-4 text-sm">{need.ask.map((q) => <li key={q}>{q}</li>)}</ul>
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-2">
-                  <Field label={`Dự tính (${row.currency})`}><NumberInput value={row.estimate} onChange={(n) => patch("budget", row.id, { estimate: n })} /></Field>
-                  <Field label="Đã chốt hợp đồng"><NumberInput value={row.contract} onChange={(n) => patch("budget", row.id, { contract: n })} placeholder="Chưa" /></Field>
+                  <Field label={`Dự tính nếu chưa chọn (${row.currency})`}><NumberInput value={row.estimate} onChange={(n) => patch("budget", row.id, { estimate: n })} /></Field>
+                  <Field label="Đã ký hợp đồng"><NumberInput value={row.contract} onChange={(n) => patch("budget", row.id, { contract: n })} placeholder="Chưa" /></Field>
                 </div>
-                <p className="text-[11px] text-muted-foreground">{row.notes}</p>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">Giá của từng nhà cung cấp là <b>ước tính theo phân khúc</b> (hạng sao, thương hiệu, vị trí), chưa phải báo giá. Nhập báo giá thật vào ô &quot;Báo giá&quot; để thay thế.</p>
               </div>
             </div>
           </td>
@@ -434,29 +470,39 @@ function RowGroup({ row, need, cands, chosen, deadline, today, isOpen, onToggle,
   );
 }
 
-function Candidate({ v, chosen, row }: { v: Vendor; chosen: boolean; row: BudgetItem }) {
+function OptionRow({ v, rank, chosen, row }: { v: Vendor; rank: number; chosen: boolean; row: BudgetItem }) {
   const choose = () => {
     patch("budget", row.id, { vendorId: chosen ? null : v.id });
     patch("vendors", v.id, { status: chosen ? "research" : "contacted" });
   };
+  const price = vendorPrice(v);
   return (
-    <div className={`rounded-xl border bg-white/80 p-3 ${chosen ? "border-emerald-500 ring-2 ring-emerald-500/15" : ""}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="font-medium">{v.name}</div>
-          <div className="text-xs text-muted-foreground">{[v.address, v.distanceKm !== undefined ? `cách trung tâm ${v.distanceKm} km` : ""].filter(Boolean).join(" · ")}</div>
+    <li className={`grid grid-cols-[auto_1fr_auto] items-start gap-x-3 gap-y-1 p-3 ${chosen ? "bg-emerald-50" : ""}`}>
+      <span className={`mt-0.5 grid h-6 w-6 place-items-center rounded-full text-xs font-semibold ${chosen ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>{chosen ? <Check size={13} /> : rank}</span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-medium">{v.name}</span>
+          {v.segment && <Chip tone={SEG_TONE[v.segment]}>{SEGMENT_LABEL[v.segment]}</Chip>}
         </div>
-        <button className={chosen ? "btn-primary shrink-0 px-3 py-1.5 text-xs" : "btn-ghost shrink-0 px-3 py-1.5 text-xs"} onClick={choose}>
-          {chosen ? <><Check size={13} /> Đã chọn</> : "Chọn bên này"}
-        </button>
+        <div className="text-xs text-muted-foreground">{[v.address, v.distanceKm !== undefined ? `${v.distanceKm} km` : "", v.why].filter(Boolean).join(" · ")}</div>
+        <div className="mt-1 flex flex-wrap gap-3 text-xs">
+          {v.phone && <a className="text-primary hover:underline" href={`tel:${v.phone.replace(/[^\d+]/g, "")}`}><Phone size={12} className="mr-1 inline" />{v.phone}</a>}
+          {v.website && <a className="text-primary hover:underline" href={v.website.startsWith("http") ? v.website : `https://${v.website}`} target="_blank" rel="noopener noreferrer"><Globe size={12} className="mr-1 inline" />Website</a>}
+          {v.mapUrl && <a className="text-primary hover:underline" href={v.mapUrl} target="_blank" rel="noopener noreferrer"><MapPin size={12} className="mr-1 inline" />Bản đồ</a>}
+        </div>
       </div>
-      <div className="mt-2 flex flex-wrap gap-3 text-xs">
-        {v.phone && <a className="text-primary hover:underline" href={`tel:${v.phone.replace(/[^\d+]/g, "")}`}><Phone size={12} className="mr-1 inline" />{v.phone}</a>}
-        {v.website && <a className="text-primary hover:underline" href={v.website.startsWith("http") ? v.website : `https://${v.website}`} target="_blank" rel="noopener noreferrer"><Globe size={12} className="mr-1 inline" />Website</a>}
-        {v.mapUrl && <a className="text-primary hover:underline" href={v.mapUrl} target="_blank" rel="noopener noreferrer"><MapPin size={12} className="mr-1 inline" />Bản đồ</a>}
-        {!v.phone && !v.website && <span className="text-muted-foreground">Chưa có số điện thoại công khai, xem trên bản đồ</span>}
+      <div className="flex flex-col items-end gap-1.5">
+        <div className="text-right">
+          <div className="font-semibold tabular-nums">{price ? fmtMoney(price, v.currency, true) : "—"}</div>
+          <div className="text-[10px] text-muted-foreground">{v.quote > 0 ? "báo giá" : "ước tính"}</div>
+        </div>
+        <button className={chosen ? "btn-primary px-3 py-1 text-xs" : "btn-ghost px-3 py-1 text-xs"} onClick={choose}>{chosen ? "Đã chọn" : "Chọn"}</button>
       </div>
-    </div>
+      <label className="col-start-2 col-end-4 flex items-center gap-2 text-xs text-muted-foreground">
+        Báo giá thật
+        <NumberInput className="input-soft h-7 max-w-[160px] py-0 text-xs" value={v.quote} onChange={(n) => patch("vendors", v.id, { quote: n })} placeholder="chưa có" />
+      </label>
+    </li>
   );
 }
 

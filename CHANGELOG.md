@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 — Vendor options, tick boxes, PDF
+- Up to 10 vendor options per item (price high → low) with segment-based estimates; choose one, type a real quote.
+- Tick boxes leave items out of the totals; items sorted by amount.
+- Nominatim fallback when Overpass is busy; old wizard plans can be upgraded in one click.
+- `/print`: professional A4 plan, saved as PDF from the browser.
+
 ## 2026-12-18 — One-page plan generator
 - `/plan` is the home page: a short brief → one button → full plan (timeline, budget per item with market average and range, who to contact, questions to ask, booking deadlines, run sheets, risks, decor, tables, travel, invitation).
 - Real vendor candidates from OpenStreetMap near the chosen cities (phone, website, map), 3–4 photo ideas per topic from Openverse / Wikimedia Commons; pick to add to the mood board.
