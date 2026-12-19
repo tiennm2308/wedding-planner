@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-19 — Quick planning, durable regeneration & heritage styling
+- Simple entry: date/month, location, guest total and spending tier; optional names and expandable details. Explicitly marks estimated guest counts and flexible-date anchors.
+- Stable checklist and budget identities, preserved payments/vendor selections/assigned tables, reuse of existing run sheets, and safe updates to date-derived ceremony and invitation fields. Legacy edited items without a template key remain editable.
+- Settings link to the plan rather than duplicating primary inputs for generated plans. Failed online discovery keeps prior results.
+- Local .ics export for unfinished deadlines and outstanding payments (no calendar access or automatic sync).
+- Heritage palette and rosewood/champagne gold browser favicon, logo, and header; retain mobile-first forms and reduced-motion preferences.
+- Unit regressions for regeneration and calendar export; PR checks required before owner deployment.
+
 ## 2026-12-18 — UX & accessibility audit
 - Budget: a blank total is "not set" (no false "over budget"); "Đã cam kết" → "Dự kiến chi" with signed-contract count.
 - Full dates in Timeline; per-page tab titles; dashboard legend and task titles no longer truncated.

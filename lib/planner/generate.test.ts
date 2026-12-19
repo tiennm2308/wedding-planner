@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultBrief, generatePlan, briefProblems, needDeadline } from "./generate";
+import { defaultBrief, generatePlan, briefProblems, needDeadline, withGuestTotal } from "./generate";
 import { emptyData } from "./logic";
 import { NEEDS } from "./market";
 import { menuTotals } from "./menu";
@@ -91,7 +91,57 @@ describe("generatePlan", () => {
 
   it("validates the brief", () => {
     expect(briefProblems(brief())).toEqual([]);
-    expect(briefProblems(brief({ partnerA: "", date: "" })).length).toBe(2);
+    expect(briefProblems(brief({ partnerA: "", date: "" })).length).toBe(1);
+    expect(briefProblems(brief({ partnerA: "", partnerB: "" }))).toEqual([]);
+    expect(briefProblems(brief({ date: "2099-02-30" }))).toContain("Chọn ngày (hoặc tháng) cưới");
     expect(briefProblems(brief({ country: "JP", cityJP: "" }))).toContain("Nhập thành phố ở Nhật");
+  });
+});
+
+
+describe("quick planning & regeneration safety", () => {
+  it("retains task identities, manual dependencies, financial records and assigned seating", () => {
+    const first = generatePlan(emptyData(), brief(), TODAY);
+    const task = first.tasks[0];
+    const venue = first.budget.find((x) => x.need === "vn-venue")!;
+    const table = first.tables.at(-1)!;
+    first.tasks.push({ ...task, id: "custom", templateKey: undefined, title: "Custom", dependsOn: [task.id], auto: false });
+    venue.payments.push({ id: "payment", label: "Deposit", amount: 100, dueDate: "2099-01-10", paidDate: "2099-01-10" });
+    first.guests.push({ id: "guest", name: "Sample Guest", side: "bride", group: "", country: "VN", partySize: 1, rsvp: "yes", phone: "", dietary: "", tableId: table.id, invited: true, giftAmount: 0, giftCurrency: "VND", thanked: false, notes: "" });
+    const updated = generatePlan(first, brief({ guestsBride: 10, guestsGroom: 10 }), TODAY);
+    expect(updated.tasks.find((x) => x.title === task.title)?.id).toBe(task.id);
+    expect(updated.tasks.find((x) => x.id === "custom")?.dependsOn).toEqual([task.id]);
+    expect(updated.budget.find((x) => x.need === "vn-venue")?.payments).toHaveLength(1);
+    expect(updated.tables.some((t) => t.id === table.id)).toBe(true);
+    expect(updated.tables).toHaveLength(2);
+    expect(first.tasks.find((x) => x.id === "custom")?.dependsOn).toEqual([task.id]);
+  });
+  it("does not duplicate an edited template with a renamed title", () => {
+    const first = generatePlan(emptyData(), brief(), TODAY);
+    const id = first.tasks[0].id;
+    first.tasks[0] = { ...first.tasks[0], title: "My title", auto: false };
+    const next = generatePlan(first, brief(), TODAY);
+    expect(next.tasks.length).toBe(first.tasks.length);
+    expect(next.tasks.find((x) => x.id === id)?.title).toBe("My title");
+  });
+  it("reuses suggested dates but respects manually changed ceremony dates", () => {
+    const first = generatePlan(emptyData(), brief(), TODAY);
+    const early = first.profile!.ceremonies.find((x) => x.kind === "an-hoi")!;
+    early.date = "2099-09-01";
+    const next = generatePlan(first, brief({ date: "2099-11-15" }), TODAY);
+    expect(next.profile!.ceremonies.find((x) => x.id === early.id)?.date).toBe("2099-09-01");
+    expect(next.profile!.ceremonies.find((x) => x.kind === "tiec-vn")?.date).toBe("2099-11-15");
+  });
+  it("keeps every timeline row in an existing partially edited ceremony run sheet", () => {
+    const first = generatePlan(emptyData(), brief(), TODAY);
+    first.day[0] = { ...first.day[0], title: "My run sheet entry", auto: false };
+    const next = generatePlan(first, brief(), TODAY);
+    expect(next.day.map((x) => x.id).sort()).toEqual(first.day.map((x) => x.id).sort());
+    expect(next.day.find((x) => x.id === first.day[0].id)?.title).toBe("My run sheet entry");
+  });
+  it("preserves guest proportions and supports names later", () => {
+    const revised = withGuestTotal(brief({ guestsBride: 30, guestsGroom: 70, partnerA: "", partnerB: "" }), 200);
+    expect([revised.guestsBride, revised.guestsGroom]).toEqual([60, 140]);
+    expect(generatePlan(emptyData(), revised, TODAY).profile?.partnerA).toBe("Cô dâu");
   });
 });

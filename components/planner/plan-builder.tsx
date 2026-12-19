@@ -7,7 +7,7 @@ import {
   Check, ChevronDown, ExternalLink, FileDown, Globe, Loader2, MapPin, Pencil, Phone, RefreshCw, Search, Sparkles, Star, Wand2,
 } from "lucide-react";
 import { update, usePlanner, patch } from "@/lib/planner/store";
-import { briefFromProfile, briefProblems, defaultBrief, generatePlan, needDeadline } from "@/lib/planner/generate";
+import { briefFromProfile, briefProblems, defaultBrief, generatePlan, needDeadline, withGuestTotal } from "@/lib/planner/generate";
 import { COURSES, NEEDS, PRIORITIES, STYLES, VIEWS, isVenueNeed, mapsSearchUrl, photoTopics, type Need } from "@/lib/planner/market";
 import { menuTotals } from "@/lib/planner/menu";
 import { findPhotos, findVendors } from "@/lib/planner/discover";
@@ -18,6 +18,7 @@ import { Chip, Field, NumberInput } from "./ui";
 import { itemAmount, optionsFor, planTotals, sortedItems, vendorPrice } from "@/lib/planner/plan-view";
 import { SEGMENT_LABEL } from "@/lib/planner/pricing";
 import { Logo } from "./logo";
+import { calendarForPlan } from "@/lib/planner/calendar";
 
 type StepState = "wait" | "run" | "ok" | "fail";
 interface Step { label: string; state: StepState; note?: string }
@@ -57,15 +58,15 @@ export function PlanBuilder() {
   return (
     <div className="space-y-6">
       <section className="card-soft overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b bg-gradient-to-r from-primary/10 via-white to-accent/15 px-5 py-4">
+        <div className="plan-hero flex flex-wrap items-center gap-4 px-5 py-6 sm:px-8 sm:py-8">
           <Logo size={44} />
           <div className="min-w-0 flex-1">
-            <h1 className="title-sparkle inline-block font-display text-2xl font-semibold shimmer-gold sm:text-3xl">Kế hoạch cưới trọn gói</h1>
-            <p className="text-sm text-muted-foreground">Trả lời vài câu, app tự lên lộ trình, tìm nhà cung cấp, ước tính chi phí và gợi ý ảnh mẫu.</p>
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-[#fff2d6] sm:text-4xl">Kế hoạch cưới trọn gói</h1>
+            <p className="text-sm text-[#eedfca]">Trả lời vài câu, app tự lên lộ trình, tìm nhà cung cấp, ước tính chi phí và gợi ý ảnh mẫu.</p>
           </div>
           {!editing && data.brief && <div className="flex w-full gap-2 sm:w-auto">
             <Link className="btn-primary flex-1 justify-center sm:flex-none" href="/print" target="_blank"><FileDown size={15} /> Xuất PDF</Link>
-            <button className="btn-ghost flex-1 justify-center sm:flex-none" onClick={() => setEditing(true)}><Pencil size={15} /> Sửa thông tin</button>
+            <button className="btn-ghost flex-1 justify-center sm:flex-none" disabled={busy} onClick={() => { setB(data.brief!); setEditing(true); }}><Pencil size={15} /> Sửa thông tin</button>
           </div>}
         </div>
         {data.profile && !data.brief && (
@@ -102,7 +103,7 @@ async function discover(b: Brief, list: Step[], setSteps: (s: Step[]) => void, p
     set(idx, "run");
     try {
       const { vendors } = await findVendors(b, country, city);
-      update((d) => mergeVendors(d, vendors, country));
+      if (vendors.length) update((d) => mergeVendors(d, vendors, country));
       set(idx, vendors.length ? "ok" : "fail", vendors.length ? `${vendors.length} nhà cung cấp` : "bản đồ chưa có dữ liệu");
       discovery.push({ city, at: new Date().toISOString(), status: vendors.length ? "ok" : "partial", note: `${vendors.length} gợi ý` });
     } catch (e) {
@@ -113,10 +114,14 @@ async function discover(b: Brief, list: Step[], setSteps: (s: Step[]) => void, p
   const photoJob = photos ? (async () => {
     const pIdx = list.length - 1;
     set(pIdx, "run");
-    const found = await findPhotos(b);
-    const n = Object.values(found).reduce((sum, x) => sum + x.length, 0);
-    update((d) => ({ ...d, suggestions: { generatedAt: new Date().toISOString(), photos: found, picked: d.suggestions?.picked ?? {}, discovery: d.suggestions?.discovery ?? [] } }));
-    set(pIdx, n ? "ok" : "fail", n ? `${n} ảnh` : "dịch vụ ảnh đang bận, bấm \"Gợi ý khác\" sau");
+    try {
+      const found = await findPhotos(b);
+      const n = Object.values(found).reduce((sum, x) => sum + x.length, 0);
+      if (n) update((d) => ({ ...d, suggestions: { generatedAt: new Date().toISOString(), photos: found, picked: d.suggestions?.picked ?? {}, discovery: d.suggestions?.discovery ?? [] } }));
+      set(pIdx, n ? "ok" : "fail", n ? `${n} ảnh` : "dịch vụ ảnh đang bận, bấm \"Gợi ý khác\" sau");
+    } catch {
+      set(pIdx, "fail", "Không tải được ảnh. Kế hoạch offline vẫn dùng được.");
+    }
   })() : Promise.resolve();
   await Promise.all([...vendorJobs, photoJob]);
   update((d) => ({ ...d, suggestions: { generatedAt: d.suggestions?.generatedAt ?? new Date().toISOString(), photos: d.suggestions?.photos ?? {}, picked: d.suggestions?.picked ?? {}, discovery } }));
@@ -124,7 +129,8 @@ async function discover(b: Brief, list: Step[], setSteps: (s: Step[]) => void, p
 
 function mergeVendors(d: PlannerData, found: Vendor[], country: "VN" | "JP"): PlannerData {
   const keysOfCountry = new Set(NEEDS.filter((n) => n.country === country || (n.key === "travel" && country === "VN")).map((n) => n.key));
-  const kept = d.vendors.filter((v) => !(v.auto && v.need && keysOfCountry.has(v.need)));
+  const selected = new Set(d.budget.map((item) => item.vendorId).filter(Boolean));
+  const kept = d.vendors.filter((v) => selected.has(v.id) || v.status !== "research" || !(v.auto && v.need && keysOfCountry.has(v.need)));
   const names = new Set(kept.map((v) => `${v.need}|${v.name}`));
   return { ...d, vendors: [...kept, ...found.filter((v) => !names.has(`${v.need}|${v.name}`))] };
 }
@@ -163,22 +169,25 @@ function BriefForm({ b, setB, online, setOnline, problems, busy, hasPlan, onRun 
     return { ...x, [k]: has ? cur.filter((y) => y !== v) : [...cur, v] };
   });
   const kinds = CEREMONY_KINDS.filter((c) => b.country === "both" || c.country === b.country);
+  const total = b.guestsBride + b.guestsGroom;
   return (
     <div className="space-y-5 p-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Cô dâu"><input className="input-soft" value={b.partnerA} onChange={(e) => set("partnerA", e.target.value)} placeholder="Tên cô dâu" /></Field>
-        <Field label="Chú rể"><input className="input-soft" value={b.partnerB} onChange={(e) => set("partnerB", e.target.value)} placeholder="Tên chú rể" /></Field>
+      <div>
+        <h2 className="font-display text-xl font-semibold">Tạo nhanh</h2>
+        <p className="text-sm text-muted-foreground">Chọn thời gian, địa điểm và số khách. Các mục còn lại có thể chỉnh sau.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label={b.dateFlexible ? "Tháng dự kiến" : "Ngày cưới"}>
           {b.dateFlexible
             ? <input type="month" className="input-soft" value={b.date.slice(0, 7)} onChange={(e) => set("date", e.target.value ? `${e.target.value}-15` : "")} />
             : <input type="date" className="input-soft" value={b.date} onChange={(e) => set("date", e.target.value)} />}
         </Field>
-        <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={b.dateFlexible} onChange={(e) => set("dateFlexible", e.target.checked)} /> Chưa chốt ngày, chỉ biết tháng</label>
+        <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={b.dateFlexible} onChange={(e) => setB((x) => ({ ...x, dateFlexible: e.target.checked, date: e.target.checked && x.date ? x.date.slice(0, 7) + "-15" : x.date }))} /> Chưa chốt ngày, chỉ biết tháng</label>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Tổ chức ở">
-          <Seg value={b.country} onChange={(v) => setB((x) => ({ ...x, country: v, currency: v === "JP" ? "JPY" : x.currency,
+          <Seg value={b.country} onChange={(v) => setB((x) => ({ ...x, country: v, currency: v === "JP" ? "JPY" : v === "VN" ? "VND" : x.currency,
             ceremonies: v === "JP" ? ["kyoshiki", "hiroen"] : v === "VN" ? ["an-hoi", "vu-quy", "thanh-hon", "tiec-vn"] : ["an-hoi", "vu-quy", "thanh-hon", "tiec-vn", "hiroen"] }))}
             options={[{ v: "VN", l: "Việt Nam" }, { v: "JP", l: "Nhật" }, { v: "both", l: "Cả hai" }]} />
         </Field>
@@ -186,16 +195,25 @@ function BriefForm({ b, setB, online, setOnline, problems, busy, hasPlan, onRun 
         {b.country !== "VN" && <Field label="Thành phố ở Nhật"><input className="input-soft" value={b.cityJP} onChange={(e) => set("cityJP", e.target.value)} placeholder="VD: Tokyo" /></Field>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="Tổng số khách dự kiến"><NumberInput value={total} onChange={(n) => setB((x) => withGuestTotal(x, n))} /></Field>
+        <Field label="Mức chi"><Seg value={b.tier} onChange={(v) => set("tier", v)} options={[{ v: "tight", l: "Tiết kiệm" }, { v: "mid", l: "Vừa" }, { v: "comfort", l: "Cao" }]} /></Field>
+      </div>
+      <p className="text-xs text-muted-foreground">Tạm tính {total} khách ({b.guestsBride} nhà gái, {b.guestsGroom} nhà trai), {b.budget ? "theo ngân sách đã nhập" : "theo mức giá tham khảo, chưa có báo giá"}. {b.dateFlexible && "Ngày 15 chỉ là mốc tạm để tính hạn chót, không phải ngày cưới đã chốt."}</p>
+      <details className="rounded-xl border bg-white/70 p-4">
+        <summary className="cursor-pointer font-medium">Tuỳ chỉnh thêm: tên, ngân sách, nghi lễ, phong cách</summary>
+        <div className="mt-4 space-y-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Cô dâu (không bắt buộc)"><input className="input-soft" value={b.partnerA} onChange={(e) => set("partnerA", e.target.value)} placeholder="Tên cô dâu" /></Field>
+          <Field label="Chú rể (không bắt buộc)"><input className="input-soft" value={b.partnerB} onChange={(e) => set("partnerB", e.target.value)} placeholder="Tên chú rể" /></Field>
+        </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Field label="Khách nhà gái"><NumberInput value={b.guestsBride} onChange={(n) => set("guestsBride", n)} /></Field>
         <Field label="Khách nhà trai"><NumberInput value={b.guestsGroom} onChange={(n) => set("guestsGroom", n)} /></Field>
         <Field label="Khách phía Nhật"><NumberInput value={b.guestsFromJP} onChange={(n) => set("guestsFromJP", n)} /></Field>
         <Field label="Ngân sách tổng (không bắt buộc)"><NumberInput value={b.budget} onChange={(n) => set("budget", n)} placeholder="Theo giá thị trường" /></Field>
         <Field label="Tiền tệ">
           <Seg value={b.currency} onChange={(v) => set("currency", v as Currency)} options={[{ v: "VND", l: "VND" }, { v: "JPY", l: "JPY" }]} />
-        </Field>
-        <Field label="Mức chi">
-          <Seg value={b.tier} onChange={(v) => set("tier", v)} options={[{ v: "tight", l: "Tiết kiệm" }, { v: "mid", l: "Vừa" }, { v: "comfort", l: "Cao" }]} />
         </Field>
       </div>
 
@@ -228,6 +246,8 @@ function BriefForm({ b, setB, online, setOnline, problems, busy, hasPlan, onRun 
         <div className="flex flex-wrap gap-2">{VIEWS.map((v) => <Toggle key={v.key} on={(b.views ?? []).includes(v.key)} onClick={() => toggle("views", v.key)}>{v.label}</Toggle>)}</div>
       </div>
 
+        </div>
+      </details>
       <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
         <label className="flex flex-1 items-start gap-2 text-xs text-muted-foreground">
           <input type="checkbox" className="mt-0.5" checked={online} onChange={(e) => setOnline(e.target.checked)} />
@@ -248,7 +268,7 @@ function BriefSummary({ b }: { b: Brief }) {
   const where = [b.country !== "JP" && b.cityVN, b.country !== "VN" && b.cityJP].filter(Boolean).join(" + ");
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-1 px-5 py-3 text-sm">
-      <span className="font-medium">{b.partnerA} & {b.partnerB}</span>
+      <span className="font-medium">{b.partnerA || "Cô dâu"} & {b.partnerB || "Chú rể"}</span>
       <span>{b.dateFlexible ? `Tháng ${b.date.slice(5, 7)}/${b.date.slice(0, 4)}` : fmtDate(b.date)}</span>
       <span><MapPin size={13} className="mr-1 inline" />{where}</span>
       <span>{b.guestsBride + b.guestsGroom} khách{b.guestsFromJP ? ` (${b.guestsFromJP} từ Nhật)` : ""}</span>
@@ -288,7 +308,7 @@ function PlanResult({ data, onRefind, busy }: { data: PlannerData; onRefind: () 
   return (
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Còn lại" value={cd.past ? "Đã qua" : `${cd.days} ngày`} hint={fmtDate(p.weddingDate)} />
+        <Tile label={b.dateFlexible ? "Còn lại (tạm tính)" : "Còn lại"} value={cd.past ? "Đã qua" : `${cd.days} ngày`} hint={b.dateFlexible ? "Chưa chốt ngày cưới" : fmtDate(p.weddingDate)} />
         <Tile label="Tổng các mục đã tick" value={fmtMoney(t.included, b.currency, true)}
           hint={t.excluded > 0 ? `Đã bỏ ra ${fmtMoney(t.excluded, b.currency, true)}` : `Khoảng ${fmtMoney(t.low, b.currency, true)} – ${fmtMoney(t.high, b.currency, true)}`} tone={over ? "warn" : "default"} />
         <Tile label="So với ngân sách" value={b.budget > 0 ? `${Math.round((100 * t.included) / b.budget)}%` : "Chưa đặt"}
@@ -303,6 +323,12 @@ function PlanResult({ data, onRefind, busy }: { data: PlannerData; onRefind: () 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="card-soft p-5">
           <SectionHead title="Việc cần làm sớm nhất" href="/timeline" link="Toàn bộ lộ trình" />
+          <button className="btn-ghost mb-2" onClick={() => {
+            const url = URL.createObjectURL(new Blob([calendarForPlan(data)], { type: "text/calendar;charset=utf-8" }));
+            const anchor = document.createElement("a"); anchor.href = url; anchor.download = "wedding-deadlines.ics"; anchor.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}><FileDown size={15} /> Xuất lịch việc & thanh toán (.ics)</button>
+          <p className="mb-2 text-xs text-muted-foreground">Nhập file vào lịch cá nhân. Không tự đồng bộ; các hạn dự kiến vẫn có thể thay đổi.</p>
           <ul className="divide-y">
             {next.map((x) => {
               const d = daysBetween(today, x.dueDate);

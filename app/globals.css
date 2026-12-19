@@ -5,23 +5,23 @@
 @layer base {
   :root {
     /* Wedding palette: ivory, rosewood, champagne gold */
-    --background: 36 45% 97%;
-    --foreground: 345 20% 18%;
+    --background: 40 46% 96%;
+    --foreground: 25 24% 20%;
     --card: 0 0% 100%;
     --card-foreground: 345 20% 18%;
     --popover: 0 0% 100%;
     --popover-foreground: 345 20% 18%;
-    --primary: 345 38% 38%;
+    --primary: 345 40% 30%;
     --primary-foreground: 36 45% 97%;
     --secondary: 30 40% 93%;
     --secondary-foreground: 345 20% 22%;
     --muted: 30 30% 94%;
     --muted-foreground: 345 8% 45%;
-    --accent: 38 52% 60%;
+    --accent: 38 47% 56%;
     --accent-foreground: 345 25% 15%;
     --destructive: 0 70% 50%;
     --destructive-foreground: 0 0% 98%;
-    --border: 30 25% 87%;
+    --border: 37 33% 81%;
     --input: 30 25% 85%;
     --ring: 345 38% 38%;
     --chart-1: 345 38% 45%;
@@ -101,3 +101,32 @@ input[type="checkbox"] { width: 1.125rem; height: 1.125rem; accent-color: hsl(va
 /* Icon-only delete buttons: 28px+ hit area without changing the layout. */
 button[aria-label="Xoá"] { padding: 0.375rem; margin: -0.375rem; border-radius: 0.5rem; }
 button[aria-label="Xoá"]:hover { background: hsl(0 80% 96%); }
+
+/* Heritage stationery: warm paper, embossed cards, deep rosewood and brushed gold. */
+body {
+  background-color: #faf5eb;
+  background-image: radial-gradient(ellipse at 20% 0%, #fffdf6 0%, transparent 65%), radial-gradient(ellipse at 100% 20%, #ebdcca77, transparent 60%);
+}
+.card-soft {
+  border-color: #deceb1;
+  box-shadow: 0 1px 0 #fffaf1 inset, 0 8px 28px -20px #654a37a0;
+}
+.plan-hero {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 85% 0%, #895565 0%, transparent 56%), linear-gradient(125deg, #492232 0%, #633043 65%, #492232 100%);
+  border-bottom: 2px solid #b99a60;
+}
+.plan-hero::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid #e3cb9977;
+  border-radius: 11px;
+  pointer-events: none;
+  z-index: -1;
+}
+.plan-hero .btn-ghost { color: #4c2e36; background: #fffcf2; }
+.plan-hero .btn-primary { background: #dfc38b; color: #392525; }
+.btn-primary { border: 1px solid #9f7d5a66; }
+@media print { body { background: white; } .card-soft { box-shadow: none; } }

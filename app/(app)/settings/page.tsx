@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { Download, RotateCcw, Upload } from "lucide-react";
 import { AccountCard } from "@/components/planner/account-ui";
 import { Card, ConfirmButton, Field, NumberInput, PageHeader } from "@/components/planner/ui";
@@ -22,7 +23,11 @@ export default function SettingsPage() {
     <div>
       <PageHeader title="Cài đặt & sao lưu" desc="Nơi lưu dữ liệu, thông tin đám cưới và sao lưu." />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {p && <Card title="Thông tin đám cưới">
+        {p && d.brief && <Card title="Thông tin đám cưới">
+          <p className="mb-3 text-sm text-muted-foreground">Sửa ngày, địa điểm, số khách và ngân sách tại kế hoạch để tránh nhập lại hai lần. Những mục đã chỉnh thủ công được giữ nguyên.</p>
+          <Link href="/plan" className="btn-primary">Mở kế hoạch cưới</Link>
+        </Card>}
+        {p && !d.brief && <Card title="Thông tin đám cưới">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Cô dâu"><input className="input-soft" value={p.partnerA} onChange={(e) => setP({ partnerA: e.target.value })} /></Field>
             <Field label="Chú rể"><input className="input-soft" value={p.partnerB} onChange={(e) => setP({ partnerB: e.target.value })} /></Field>
