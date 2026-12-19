@@ -102,7 +102,7 @@ export function seedTasks(weddingDate: string, today?: string): TimelineTask[] {
   return CHECKLIST.map(([key, phase, category, title, detail, duration, milestone, deps]) => {
     const ph = PHASES.find((p) => p.key === phase)!;
     return {
-      id: ids.get(key)!, title, detail, phase, category, status: "todo", owner: "", notes: "",
+      id: ids.get(key)!, templateKey: key, title, detail, phase, category, status: "todo", owner: "", notes: "",
       dueDate: clampDue(addDays(weddingDate, -ph.daysBefore), weddingDate, today), milestone, durationDays: duration,
       dependsOn: deps.map((d) => ids.get(d)!).filter(Boolean),
     };

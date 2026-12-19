@@ -32,13 +32,25 @@ export function briefFromProfile(p: WeddingProfile): Brief {
   };
 }
 
+export function validIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(value + "T00:00:00Z");
+  return Number.isFinite(+d) && d.toISOString().slice(0, 10) === value;
+}
+
+/** Keep the existing split when changing total; new plans start with an equal split. */
+export function withGuestTotal(b: Brief, total: number): Brief {
+  const before = b.guestsBride + b.guestsGroom;
+  const guestsBride = Math.round(total * (before > 0 ? b.guestsBride / before : 0.5));
+  return { ...b, guestsBride, guestsGroom: total - guestsBride };
+}
+
 export function briefProblems(b: Brief): string[] {
   const out: string[] = [];
-  if (!b.partnerA.trim() || !b.partnerB.trim()) out.push("Nhập tên hai bạn");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date)) out.push("Chọn ngày (hoặc tháng) cưới");
+  if (!validIsoDate(b.date)) out.push("Chọn ngày (hoặc tháng) cưới");
   if (b.country !== "JP" && !b.cityVN.trim()) out.push("Nhập thành phố ở Việt Nam");
   if (b.country !== "VN" && !b.cityJP.trim()) out.push("Nhập thành phố ở Nhật");
-  if (b.guestsBride + b.guestsGroom <= 0) out.push("Nhập số khách");
+  if (![b.guestsBride, b.guestsGroom, b.guestsFromJP].every((n) => Number.isInteger(n) && n >= 0 && n <= 10000) || b.guestsBride + b.guestsGroom <= 0 || b.guestsBride + b.guestsGroom > 10000) out.push("Nhập tổng số khách từ 1 đến 10.000");
   return out;
 }
 
@@ -90,45 +102,61 @@ export function generatePlan(prev: PlannerData, brief: Brief, today: string): Pl
     .map((c) => {
       const old = prev.profile?.ceremonies.find((x) => x.kind === c.kind);
       const early = c.kind === "an-hoi" || c.kind === "dam-ngo";
-      return old ?? {
-        id: uid(), kind: c.kind, name: c.name, date: early ? addDays(wedding, c.kind === "an-hoi" ? -30 : -120) : wedding,
+      const suggested = {
+        id: old?.id ?? uid(), kind: c.kind, name: c.name, date: early ? addDays(wedding, c.kind === "an-hoi" ? -30 : -120) : wedding,
         time: "", location: c.country === "JP" ? brief.cityJP : brief.cityVN, country: c.country,
-        guests: c.country === "JP" ? Math.max(brief.guestsFromJP, brief.country === "JP" ? guests : 0) : guests,
+        guests: c.country === "JP" ? Math.max(brief.guestsFromJP, brief.country === "JP" ? guests : Math.round(guests * 0.3)) : guests,
       };
+      const previous = prev.brief;
+      if (!old || !previous || !validIsoDate(previous.date)) return old ?? suggested;
+      const oldDate = early ? addDays(previous.date, c.kind === "an-hoi" ? -30 : -120) : previous.date;
+      const oldLocation = c.country === "JP" ? previous.cityJP : previous.cityVN;
+      const oldTotal = previous.guestsBride + previous.guestsGroom;
+      const oldGuests = c.country === "JP" ? Math.max(previous.guestsFromJP, previous.country === "JP" ? oldTotal : Math.round(oldTotal * 0.3)) : oldTotal;
+      const legacyJP = c.country === "JP" && previous.country === "both" && previous.guestsFromJP === 0 && old.guests === 0;
+      return { ...old, date: old.date === oldDate ? suggested.date : old.date,
+        location: old.location === oldLocation ? suggested.location : old.location,
+        guests: old.guests === oldGuests || legacyJP ? suggested.guests : old.guests };
     });
 
   const profile: WeddingProfile = {
-    partnerA: brief.partnerA.trim(), partnerB: brief.partnerB.trim(), weddingDate: wedding,
+    partnerA: brief.partnerA.trim() || "Cô dâu", partnerB: brief.partnerB.trim() || "Chú rể", weddingDate: wedding,
     timezone: brief.country === "JP" ? "Asia/Tokyo" : "Asia/Ho_Chi_Minh",
     city: [brief.country !== "JP" ? brief.cityVN : "", brief.country !== "VN" ? brief.cityJP : ""].filter(Boolean).join(" + "),
-    guestTarget: guests, budgetTotal: brief.budget, budgetCurrency: brief.currency, displayCurrency: brief.currency,
+    guestTarget: guests, budgetTotal: brief.budget, budgetCurrency: brief.currency, displayCurrency: prev.profile?.displayCurrency ?? brief.currency,
     fx: prev.profile?.fx ?? (brief.country === "both" || brief.currency === "JPY" || brief.guestsFromJP > 0 ? REFERENCE_FX : null),
     ceremonies, createdAt: prev.profile?.createdAt ?? new Date().toISOString(),
   };
 
   // Timeline: expert checklist filtered to this wedding; user's own/edited tasks are kept.
-  const userTasks = keepUser(prev.tasks);
   const keys = relevantChecklistKeys(brief);
   const seeded = seedTasks(wedding, today);
-  const allowedTitles = new Set(CHECKLIST.filter(([k]) => keys.has(k)).map((r) => r[3]));
-  const taken = new Set(userTasks.map((t) => t.title));
-  const tasks = [
-    ...userTasks,
-    ...seeded.filter((t) => allowedTitles.has(t.title) && !taken.has(t.title)).map((t) => ({ ...t, auto: true })),
-  ];
-  const validIds = new Set(tasks.map((t) => t.id));
-  tasks.forEach((t) => { t.dependsOn = t.dependsOn.filter((d) => validIds.has(d)); });
+  const templateKey = (t: typeof seeded[number]) => t.templateKey ?? CHECKLIST.find((r) => r[3] === t.title)?.[0];
+  const existingByKey = new Map<string, typeof seeded[number]>();
+  for (const t of prev.tasks) {
+    const key = templateKey(t);
+    if (key && (!existingByKey.has(key) || !t.auto)) existingByKey.set(key, t);
+  }
+  const idMap = new Map(seeded.map((t) => [t.id, existingByKey.get(t.templateKey!)?.id ?? t.id]));
+  const userTasks = prev.tasks.filter((t) => !t.auto || t.status !== "todo" || !!t.owner || !!t.notes);
+  const keptIds = new Set(userTasks.map((t) => t.id));
+  const generated = seeded.filter((t) => keys.has(t.templateKey!) && !keptIds.has(idMap.get(t.id)!))
+    .map((t) => ({ ...t, id: idMap.get(t.id)!, dependsOn: t.dependsOn.map((id) => idMap.get(id) ?? id), auto: true }));
+  const combined = [...userTasks, ...generated];
+  const validIds = new Set(combined.map((t) => t.id));
+  const tasks = combined.map((t) => ({ ...t, templateKey: templateKey(t), dependsOn: t.dependsOn.filter((id) => validIds.has(id)) }));
 
   // Budget: one line per thing to book, with market average and range; plus a contingency line.
   const needs = needsFor(brief);
-  const userBudget = keepUser(prev.budget);
+  const userBudget = prev.budget.filter((x) => !x.auto || x.contract > 0 || x.payments.length > 0 || !!x.vendorId || x.included === false);
+  const previousBudgetIds = new Map(prev.budget.filter((x) => x.need).map((x) => [x.need, x.id]));
   const keptNeeds = new Set(userBudget.map((x) => x.need).filter(Boolean));
   const budget: BudgetItem[] = [
     ...userBudget,
     ...needs.filter((n) => !keptNeeds.has(n.key)).map((n) => {
       const c = needCost(n, brief);
       return {
-        id: uid(), category: n.category, name: n.label, currency: n.currency, estimate: c.avg, low: c.low, high: c.high,
+        id: previousBudgetIds.get(n.key) ?? uid(), category: n.category, name: n.label, currency: n.currency, estimate: c.avg, low: c.low, high: c.high,
         contract: 0, vendorId: null, payments: [], need: n.key, auto: true,
         ...(isVenueNeed(n.key) ? venueMenu(n, c.qty, brief) : {}),
         notes: `${c.qty > 1 ? `${c.qty} × ` : ""}giá tham khảo thị trường (${n.country === "VN" ? "VN" : "Nhật"}). Liên hệ: ${n.who}.`,
@@ -137,18 +165,26 @@ export function generatePlan(prev: PlannerData, brief: Brief, today: string): Pl
   ];
   const contingencyCur: Currency = brief.currency;
   if (!userBudget.some((x) => x.need === "contingency") && brief.budget > 0)
-    budget.push({ id: uid(), category: "Dự phòng", name: "Quỹ dự phòng (6%)", currency: contingencyCur,
+    budget.push({ id: previousBudgetIds.get("contingency") ?? uid(), category: "Dự phòng", name: "Quỹ dự phòng (6%)", currency: contingencyCur,
       estimate: Math.round(brief.budget * 0.06), contract: 0, vendorId: null, payments: [], need: "contingency", auto: true,
       notes: "Cho chi phí phát sinh; chỉ dùng khi có báo giá bằng văn bản." });
 
   // Discovered vendors are kept only while their need still exists.
   const needKeys = new Set([...needs.map((n) => n.key), ...keptNeeds]);
-  const vendors = prev.vendors.filter((v) => !v.auto || (v.need && needKeys.has(v.need)));
+  const selectedVendorIds = new Set(budget.map((item) => item.vendorId).filter(Boolean));
+  const vendors = prev.vendors.filter((v) => !v.auto || selectedVendorIds.has(v.id) || v.status !== "research" || (v.need && needKeys.has(v.need)));
 
   // Wedding-day run sheets for the chosen ceremonies.
   const day: DayItem[] = keepUser(prev.day);
   const addDay = (tplKey: string, cer?: Ceremony) => {
-    if (!cer || day.some((d) => d.ceremonyId === cer.id)) return;
+    if (!cer) return;
+    const existing = prev.day.filter((d) => d.ceremonyId === cer.id);
+    if (existing.length) {
+      // Preserve the whole ceremony's existing run sheet, not just the edited rows.
+      const previousLocation = prev.profile?.ceremonies.find((c) => c.id === cer.id)?.location;
+      day.push(...existing.filter((d) => d.auto).map((d) => ({ ...d, location: d.location === previousLocation ? cer.location : d.location })));
+      return;
+    }
     DAY_TEMPLATES[tplKey].items.forEach(([start, end, title, owner]) =>
       day.push({ id: uid(), ceremonyId: cer.id, start, end, title, location: cer.location, owner, notes: "", auto: true }));
   };
@@ -189,11 +225,23 @@ export function generatePlan(prev: PlannerData, brief: Brief, today: string): Pl
       .map((name) => ({ id: uid(), name, qty: 1, owner: "", done: false, auto: true }))],
   };
 
-  // Seating: ten per table at the main reception.
-  const userTables = keepUser(prev.tables);
-  const tables = [...userTables, ...(userTables.length ? [] : Array.from({ length: Math.ceil(guests / 10) }, (_, i) => ({
-    id: uid(), name: `Bàn ${i + 1}`, capacity: 10, event: ceremonies.find((c) => c.kind === "tiec-vn" || c.kind === "hiroen")?.name ?? "Tiệc cưới", auto: true,
-  })))];
+  // Keep assigned tables and manual tables; reuse empty generated tables before adding any.
+  const assigned = new Set(prev.guests.map((g) => g.tableId).filter(Boolean));
+  const tables = prev.tables.filter((t) => !t.auto || assigned.has(t.id));
+  let capacity = tables.reduce((sum, t) => sum + t.capacity, 0);
+  const names = new Set(tables.map((t) => t.name));
+  for (const t of prev.tables) {
+    if (capacity >= guests) break;
+    if (t.auto && !assigned.has(t.id)) { tables.push(t); capacity += t.capacity; names.add(t.name); }
+  }
+  let tableNumber = 1;
+  while (capacity < guests) {
+    while (names.has(`Bàn ${tableNumber}`)) tableNumber++;
+    const name = `Bàn ${tableNumber++}`;
+    names.add(name);
+    tables.push({ id: uid(), name, capacity: 10, event: ceremonies.find((c) => c.kind === "tiec-vn" || c.kind === "hiroen")?.name ?? "Tiệc cưới", auto: true });
+    capacity += 10;
+  }
 
   // Travel for guests coming from Japan.
   const trips = keepUser(prev.trips), hotels = keepUser(prev.hotels);
@@ -205,10 +253,16 @@ export function generatePlan(prev: PlannerData, brief: Brief, today: string): Pl
   }
 
   const inv = prev.invitation;
-  const invitation = inv.message ? inv : {
-    ...inv, hostsA: inv.hostsA || profile.partnerA, hostsB: inv.hostsB || profile.partnerB, rsvpBy: addDays(wedding, -21),
-    style: (brief.style === "modern" ? "modern" : brief.style === "garden" || brief.style === "vintage" ? "floral" : "classic") as "classic" | "floral" | "modern",
-    message: `Trân trọng kính mời bạn đến chung vui cùng ${profile.partnerA} & ${profile.partnerB} trong ngày trọng đại của chúng tôi.`,
+  const messageFor = (a: string, b: string) => `Trân trọng kính mời bạn đến chung vui cùng ${a} & ${b} trong ngày trọng đại của chúng tôi.`;
+  const previousProfile = prev.profile;
+  const priorDate = prev.brief?.date;
+  const invitation = {
+    ...inv,
+    hostsA: !inv.hostsA || inv.hostsA === previousProfile?.partnerA ? profile.partnerA : inv.hostsA,
+    hostsB: !inv.hostsB || inv.hostsB === previousProfile?.partnerB ? profile.partnerB : inv.hostsB,
+    rsvpBy: !inv.rsvpBy || (priorDate && validIsoDate(priorDate) && inv.rsvpBy === addDays(priorDate, -21)) ? addDays(wedding, -21) : inv.rsvpBy,
+    style: inv.message ? inv.style : (brief.style === "modern" ? "modern" : brief.style === "garden" || brief.style === "vintage" ? "floral" : "classic") as "classic" | "floral" | "modern",
+    message: !inv.message || (previousProfile && inv.message === messageFor(previousProfile.partnerA, previousProfile.partnerB)) ? messageFor(profile.partnerA, profile.partnerB) : inv.message,
   };
 
   return {

@@ -21,7 +21,7 @@ export interface WeddingProfile {
 export interface TimelineTask {
   id: string; title: string; detail: string; phase: string; category: string;
   dueDate: string; status: TaskStatus; owner: string; milestone: boolean;
-  durationDays: number; dependsOn: string[]; notes: string; auto?: boolean;
+  durationDays: number; dependsOn: string[]; notes: string; auto?: boolean; templateKey?: string;
 }
 
 export interface MenuDrink { id: string; label: string; unit: string; price: number; qty: number }
